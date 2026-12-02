@@ -118,9 +118,30 @@
     ]),
   });
 
+  const ENVIRONMENT_CONFIG = Object.freeze({
+    particleCount: 34,
+    particleMinRadius: 1.2,
+    particleMaxRadius: 3.1,
+    particleMinSpeed: 7,
+    particleMaxSpeed: 18,
+    ambientTransitionSpeed: 0.22,
+    waveRibbonCount: 3,
+    stageFloor: Object.freeze({
+      centerX: LOGICAL_WIDTH * 0.5,
+      centerY: 642,
+      radiusX: 520,
+      radiusY: 94,
+    }),
+    spotlights: Object.freeze([
+      Object.freeze({ x: 240, y: 12, targetX: 430, targetY: 590, width: 210, tone: "teal", phase: 0.0 }),
+      Object.freeze({ x: 640, y: 0, targetX: 640, targetY: 595, width: 250, tone: "gold", phase: 1.8 }),
+      Object.freeze({ x: 1040, y: 12, targetX: 850, targetY: 590, width: 210, tone: "teal", phase: 3.4 }),
+    ]),
+  });
+
   const GAME_CONFIG = Object.freeze({
     title: "MARIMBA INCLINOMETER",
-    phase: 3,
+    phase: 4,
     totalLevels: 5,
     stage: Object.freeze({
       logicalWidth: LOGICAL_WIDTH,
@@ -136,6 +157,7 @@
     scoring: SCORING_CONFIG,
     physics: PHYSICS_CONFIG,
     ambientScene: AMBIENT_SCENE,
+    environment: ENVIRONMENT_CONFIG,
   });
 
   return {
@@ -151,6 +173,7 @@
     SCORING_CONFIG,
     PHYSICS_CONFIG,
     AMBIENT_SCENE,
+    ENVIRONMENT_CONFIG,
     GAME_CONFIG,
   };
 });

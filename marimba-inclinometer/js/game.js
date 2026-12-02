@@ -25,10 +25,10 @@
   const scoringSystem = State.createScoringSystem();
   const levelCompletion = State.createLevelCompletionState();
   const settings = State.createGameSettings();
-  const environmentState = Environment.createEnvironmentState();
+  const backgroundState = Environment.createBackgroundState();
 
   /**
-   * Central game state coordinating Phase 3 modular architecture and Phase 4 environment scene.
+   * Central game state coordinating Phase 3/4 modular architecture and rendering scene.
    */
   const gameState = {
     currentState: GAME_STATES.MENU,
@@ -49,10 +49,10 @@
     collision: collisionManager,
     scoring: scoringSystem,
     levelCompletion,
-    environment: environmentState,
+    background: backgroundState,
     ambient: {
       inclinometerAngle: 0,
-      pulseRings: environmentState.pulseRings,
+      pulseRings: backgroundState.pulseRings,
       rails: Config.AMBIENT_SCENE.rails.map((rail) => ({ ...rail })),
       nodes: Config.AMBIENT_SCENE.nodes.map((node) => ({ ...node })),
     },
@@ -440,15 +440,12 @@
   }
 
   /**
-   * Updates ambient background animations and active gameplay timers (frozen when PAUSED).
+   * Advances Phase 4 amphitheater background animations (particles, lighting, pulses).
    */
   function updateBackground(deltaTime) {
-    const isPaused = gameState.currentState === GAME_STATES.PAUSED;
-    Environment.updateBackground(deltaTime, environmentState, {
-      isPaused,
-      reducedMotion: settings.reducedMotion,
-    });
-    gameState.ambient.inclinometerAngle = environmentState.inclinometerAngle;
+    Environment.updateBackground(backgroundState, deltaTime, settings);
+    gameState.elapsedTime = backgroundState.elapsedTime;
+    gameState.ambient.inclinometerAngle = backgroundState.inclinometerAngle;
   }
 
   /**
@@ -458,10 +455,8 @@
     const motionFactor = settings.reducedMotion ? 0.2 : 1.0;
 
     if (gameState.currentState !== GAME_STATES.PAUSED) {
-      gameState.elapsedTime += deltaTime * motionFactor;
+      updateBackground(deltaTime);
     }
-
-    updateBackground(deltaTime);
 
     if (gameState.currentState === GAME_STATES.GAMEPLAY) {
       gameState.gameplay.stageTime += deltaTime * motionFactor;
@@ -495,23 +490,23 @@
   }
 
   function drawAmphitheater(ctx) {
-    Environment.drawAmphitheater(ctx, environmentState);
+    Environment.drawAmphitheater(ctx, backgroundState, settings);
   }
 
   function drawStage(ctx) {
-    Environment.drawStage(ctx, environmentState, settings.showGuides);
+    Environment.drawStage(ctx, backgroundState);
   }
 
   function drawLighting(ctx) {
-    Environment.drawLighting(ctx, environmentState);
+    Environment.drawLighting(ctx, backgroundState);
   }
 
   function drawParticles(ctx) {
-    Environment.drawParticles(ctx, environmentState);
+    Environment.drawParticles(ctx, backgroundState);
   }
 
   /**
-   * Draws the percussion amphitheater environment, stage floor, lighting, and drifting particles.
+   * Draws the layered Phase 4 percussion amphitheater environment, stage deck, lighting, and particles.
    */
   function drawBackground(ctx) {
     drawAmphitheater(ctx);
@@ -992,15 +987,16 @@
     scoringSystem,
     levelCompletion,
     settings,
-    environmentState,
+    environment: Environment,
+    backgroundState,
     gameState,
     initializeGame,
     init: initializeGame,
     initializeGameplay,
     loadLevel,
-    updateBackground,
     updateGame,
     update: updateGame,
+    updateBackground,
     drawGame,
     draw: drawGame,
     drawBackground,
