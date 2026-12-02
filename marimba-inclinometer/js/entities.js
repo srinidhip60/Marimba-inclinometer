@@ -1,17 +1,15 @@
 (function (root, factory) {
-  const config =
-    typeof module === "object" && module.exports
-      ? require("./config.js")
-      : root.MarimbaConfig;
-  const exported = factory(config);
-  if (typeof module === "object" && module.exports) {
+  const isNode = typeof module === "object" && module.exports;
+  const config = isNode ? require("./config.js") : root.MarimbaConfig;
+  const rails = isNode ? require("./rails.js") : root.MarimbaRails;
+  const exported = factory(config, rails);
+  if (isNode) {
     module.exports = exported;
   }
   root.MarimbaEntities = exported;
-})(typeof globalThis !== "undefined" ? globalThis : window, function (Config) {
+})(typeof globalThis !== "undefined" ? globalThis : window, function (Config, Rails) {
   "use strict";
 
-  const PALETTE = Config.PALETTE;
   const PHYSICS = Config.PHYSICS_CONFIG;
 
   function clonePoint(point) {
@@ -25,89 +23,22 @@
    * Computes a node's resting coordinates along a rail segment, slightly above its top surface.
    */
   function computeNodePositionOnRail(rail, fraction, radius) {
-    const start = rail.start;
-    const end = rail.end;
-    const dx = end.x - start.x;
-    const dy = end.y - start.y;
-    const length = Math.hypot(dx, dy) || 1;
-    let nx = dy / length;
-    let ny = -dx / length;
-    if (ny > 0) {
-      nx = -nx;
-      ny = -ny;
-    }
-
-    const clampedFraction = Math.max(0, Math.min(1, Number(fraction) || 0));
-    const px = start.x + dx * clampedFraction;
-    const py = start.y + dy * clampedFraction;
-    const thickness = Number(rail.thickness) || PHYSICS.defaultRailThickness;
+    const thickness = Number(rail && rail.thickness) || PHYSICS.defaultRailThickness;
     const nodeRadius = Number(radius) || PHYSICS.defaultNodeRadius;
     const clearance = thickness * 0.5 + nodeRadius + PHYSICS.nodeRailClearance;
+    const pos = Rails.getRailPosition(rail, fraction, clearance);
 
     return {
-      x: Math.round(px + nx * clearance),
-      y: Math.round(py + ny * clearance),
+      x: Math.round(pos.x),
+      y: Math.round(pos.y),
     };
   }
 
   /**
-   * Creates a normalized Rail data structure compatible with Canvas rendering and future tilt physics.
+   * Delegates rail creation to MarimbaRails to keep a single coordinate-based rail data structure.
    */
   function createRail(spec, index) {
-    const start = clonePoint(spec && spec.start);
-    const end = clonePoint(spec && spec.end);
-    const dx = end.x - start.x;
-    const dy = end.y - start.y;
-    const length = Math.hypot(dx, dy);
-    const baseTilt = Math.atan2(dy, dx);
-    const railIndex = typeof index === "number" ? index : Number(spec && spec.index) || 0;
-    const accentColor =
-      spec && spec.accentColor === "gold"
-        ? PALETTE.gold
-        : spec && spec.accentColor === "teal"
-          ? PALETTE.teal
-          : (spec && spec.accentColor) || (railIndex % 2 === 1 ? PALETTE.gold : PALETTE.teal);
-
-    const dampenerSpec = (spec && spec.dampener) || {};
-
-    return {
-      id: (spec && spec.id) || `rail-${railIndex + 1}`,
-      index: railIndex,
-      label: (spec && spec.label) || `R${railIndex + 1}`,
-      start,
-      end,
-      baseStart: clonePoint(start),
-      baseEnd: clonePoint(end),
-      pivot: {
-        x: (start.x + end.x) * 0.5,
-        y: (start.y + end.y) * 0.5,
-      },
-      length,
-      baseTilt,
-      currentTilt:
-        spec && typeof spec.initialTilt === "number" ? spec.initialTilt : baseTilt,
-      minTilt:
-        spec && typeof spec.minTilt === "number"
-          ? spec.minTilt
-          : baseTilt + PHYSICS.defaultMinTiltRad,
-      maxTilt:
-        spec && typeof spec.maxTilt === "number"
-          ? spec.maxTilt
-          : baseTilt + PHYSICS.defaultMaxTiltRad,
-      thickness: Number(spec && spec.thickness) || PHYSICS.defaultRailThickness,
-      color: (spec && spec.color) || PALETTE.railBody,
-      accentColor,
-      barCount: Number(spec && spec.barCount) || PHYSICS.defaultBarCount,
-      dampener: {
-        enabled: Boolean(dampenerSpec.enabled),
-        beatModulo: Number(dampenerSpec.beatModulo) || 2,
-        activeBeat: Number(dampenerSpec.activeBeat) || 1,
-        isActive: false,
-      },
-      assignedNodeIds: [],
-      loadSum: 0,
-      netTorque: 0,
-    };
+    return Rails.createRail(spec, index);
   }
 
   function validateRail(rail) {

@@ -2,12 +2,13 @@
   "use strict";
 
   const Config = global.MarimbaConfig;
+  const Rails = global.MarimbaRails;
   const Entities = global.MarimbaEntities;
   const Levels = global.MarimbaLevels;
   const State = global.MarimbaState;
   const Environment = global.MarimbaEnvironment;
 
-  if (!Config || !Entities || !Levels || !State || !Environment) {
+  if (!Config || !Rails || !Entities || !Levels || !State || !Environment) {
     console.error("Marimba Inclinometer: Required architecture modules failed to load.");
     return;
   }
@@ -536,8 +537,33 @@
     ctx.closePath();
   }
 
+  function createRail(spec, index) {
+    return Rails.createRail(spec, index);
+  }
+
+  function getRailPosition(rail, t, normalOffset) {
+    return Rails.getRailPosition(rail, t, normalOffset);
+  }
+
+  function getRailAngle(rail) {
+    return Rails.getRailAngle(rail);
+  }
+
+  function drawRailConnections(ctx, rails) {
+    Rails.drawRailConnections(ctx, rails || gameState.gameplay.rails, {
+      time: gameState.gameplay.stageTime,
+    });
+  }
+
+  function drawRail(ctx, rail) {
+    Rails.drawRail(ctx, rail, {
+      time: gameState.gameplay.stageTime,
+      showMarkings: settings.showGuides,
+    });
+  }
+
   /**
-   * Draws the reusable switchback gameplay rails from gameState.gameplay.rails.
+   * Draws the interconnected switchback marimba rail network from gameState.gameplay.rails.
    */
   function drawRails(ctx) {
     const rails = gameState.gameplay.rails;
@@ -545,115 +571,10 @@
       return;
     }
 
-    ctx.save();
-
-    // Subtle switchback flow guides connecting the end of one rail to the start of the next
-    for (let i = 0; i < rails.length - 1; i += 1) {
-      const from = rails[i].end;
-      const to = rails[i + 1].start;
-      const midX = (from.x + to.x) * 0.5 + (i % 2 === 0 ? 48 : -48);
-      const midY = (from.y + to.y) * 0.5;
-
-      ctx.beginPath();
-      ctx.moveTo(from.x, from.y);
-      ctx.quadraticCurveTo(midX, midY, to.x, to.y);
-      ctx.strokeStyle = "rgba(148, 179, 214, 0.16)";
-      ctx.lineWidth = 1.4;
-      ctx.setLineDash([5, 7]);
-      ctx.stroke();
-      ctx.setLineDash([]);
-    }
-
+    drawRailConnections(ctx, rails);
     rails.forEach((rail) => {
-      const dx = rail.end.x - rail.start.x;
-      const dy = rail.end.y - rail.start.y;
-      const length = Math.hypot(dx, dy);
-      const angle = Math.atan2(dy, dx);
-      const midX = (rail.start.x + rail.end.x) * 0.5;
-      const midY = (rail.start.y + rail.end.y) * 0.5;
-      const halfLen = length * 0.5;
-      const halfThick = rail.thickness * 0.5;
-
-      ctx.save();
-      ctx.translate(midX, midY);
-      ctx.rotate(angle);
-
-      // Subtle marimba resonator tube silhouettes underneath the rail
-      const resonatorCount = Math.max(6, Math.floor(rail.barCount * 0.6));
-      for (let r = 0; r < resonatorCount; r += 1) {
-        const frac = r / Math.max(1, resonatorCount - 1);
-        const rx = -halfLen * 0.78 + frac * (length * 0.78);
-        const tubeHeight = 16 + (1 - frac) * 18;
-
-        ctx.fillStyle = "rgba(14, 26, 48, 0.5)";
-        ctx.fillRect(rx - 4, halfThick + 1, 8, tubeHeight);
-        ctx.strokeStyle = "rgba(148, 179, 214, 0.1)";
-        ctx.lineWidth = 1;
-        ctx.strokeRect(rx - 4, halfThick + 1, 8, tubeHeight);
-      }
-
-      // Soft drop shadow behind rail beam
-      drawRoundedRectPath(ctx, -halfLen, -halfThick + 5, length, rail.thickness, halfThick);
-      ctx.fillStyle = PALETTE.railShadow;
-      ctx.fill();
-
-      // Main rail body with rounded ends
-      drawRoundedRectPath(ctx, -halfLen, -halfThick, length, rail.thickness, halfThick);
-      ctx.fillStyle = rail.color;
-      ctx.fill();
-      ctx.strokeStyle = PALETTE.railEdge;
-      ctx.lineWidth = 1.4;
-      ctx.stroke();
-
-      // Delicate accent top highlight line
-      ctx.beginPath();
-      ctx.moveTo(-halfLen + 14, -halfThick + 2.5);
-      ctx.lineTo(halfLen - 14, -halfThick + 2.5);
-      ctx.strokeStyle = rail.accentColor === PALETTE.gold
-        ? "rgba(230, 194, 122, 0.42)"
-        : "rgba(45, 212, 191, 0.42)";
-      ctx.lineWidth = 1.2;
-      ctx.stroke();
-
-      // Graduated marimba key slats embedded across the rail
-      for (let b = 0; b < rail.barCount; b += 1) {
-        const frac = b / Math.max(1, rail.barCount - 1);
-        const bx = -halfLen + 28 + frac * (length - 56);
-        const barH = 22 - frac * 6;
-        const isGoldBar = b % 4 === 0;
-
-        drawRoundedRectPath(ctx, bx - 4.5, -barH * 0.5, 9, barH, 3);
-        ctx.fillStyle = isGoldBar ? PALETTE.barGold : PALETTE.barTeal;
-        ctx.fill();
-        ctx.strokeStyle = isGoldBar
-          ? "rgba(230, 194, 122, 0.34)"
-          : "rgba(45, 212, 191, 0.30)";
-        ctx.lineWidth = 1;
-        ctx.stroke();
-      }
-
-      // Rounded end pivot anchors
-      [-halfLen + halfThick, halfLen - halfThick].forEach((px) => {
-        ctx.beginPath();
-        ctx.arc(px, 0, 4.5, 0, Math.PI * 2);
-        ctx.fillStyle = "#091223";
-        ctx.fill();
-        ctx.strokeStyle = PALETTE.gold;
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
-      });
-
-      ctx.restore();
-
-      // Subtle rail identifier badge near start cap
-      ctx.font = "600 10px 'JetBrains Mono', Consolas, monospace";
-      ctx.fillStyle = "rgba(155, 176, 202, 0.65)";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(rail.label, rail.start.x + (dx >= 0 ? -24 : 24), rail.start.y);
+      drawRail(ctx, rail);
     });
-
-    ctx.restore();
   }
 
   /**
@@ -988,12 +909,16 @@
     levelCompletion,
     settings,
     environment: Environment,
+    rails: Rails,
     backgroundState,
     gameState,
     initializeGame,
     init: initializeGame,
     initializeGameplay,
     loadLevel,
+    createRail,
+    getRailPosition,
+    getRailAngle,
     updateGame,
     update: updateGame,
     updateBackground,
@@ -1005,6 +930,8 @@
     drawLighting,
     drawParticles,
     drawRails,
+    drawRail,
+    drawRailConnections,
     drawNodes,
     drawHUD,
     resizeCanvas,
