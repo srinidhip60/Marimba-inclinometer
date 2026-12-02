@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MARIMBA INCLINOMETER</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <main id="stage-frame" class="stage-frame" aria-label="Marimba Inclinometer Game Stage">
+      <canvas id="game-canvas" aria-label="Amphitheater background and inclinometer stage"></canvas>
+
+      <div id="ui-overlay" class="ui-overlay">
+        <!-- Main Menu Screen -->
+        <section id="screen-menu" class="screen screen-menu is-active" aria-labelledby="game-title">
+          <div class="menu-container">
+            <div class="title-block">
+              <div class="eyebrow">
+                <span class="eyebrow-dot" aria-hidden="true"></span>
+                <span>PERCUSSION AMPHITHEATER NETWORK</span>
+                <span class="eyebrow-dot" aria-hidden="true"></span>
+              </div>
+              <h1 id="game-title" class="game-title">MARIMBA INCLINOMETER</h1>
+              <p class="game-subtitle">Balance the rhythm. Master the rails.</p>
+            </div>
+
+            <nav class="menu-nav" aria-label="Main Menu">
+              <button type="button" class="btn btn-primary" data-action="navigate" data-screen="GAMEPLAY">
+                <span class="btn-label">PLAY</span>
+                <span class="btn-accent" aria-hidden="true"></span>
+              </button>
+              <button type="button" class="btn" data-action="navigate" data-screen="LEVEL_SELECT">
+                <span class="btn-label">LEVEL SELECT</span>
+                <span class="btn-accent" aria-hidden="true"></span>
+              </button>
+              <button type="button" class="btn" data-action="navigate" data-screen="HOW_TO_PLAY">
+                <span class="btn-label">HOW TO PLAY</span>
+                <span class="btn-accent" aria-hidden="true"></span>
+              </button>
+              <button type="button" class="btn" data-action="navigate" data-screen="SETTINGS">
+                <span class="btn-label">SETTINGS</span>
+                <span class="btn-accent" aria-hidden="true"></span>
+              </button>
+            </nav>
+
+            <footer class="menu-footer">
+              <span>PHASE 1 &middot; FOUNDATION</span>
+            </footer>
+          </div>
+        </section>
+
+        <!-- Gameplay Placeholder Screen -->
+        <section id="screen-gameplay" class="screen screen-panel" aria-labelledby="gameplay-heading" hidden>
+          <div class="panel-topbar">
+            <button type="button" class="btn-ghost" data-action="navigate" data-screen="MENU">
+              &larr; MENU
+            </button>
+            <div class="hud-readout">
+              <span class="hud-tag">STAGE PREVIEW</span>
+              <span class="hud-divider" aria-hidden="true">|</span>
+              <span class="hud-metric">PITCH 0.0&deg;</span>
+            </div>
+            <button type="button" class="btn-ghost" data-action="navigate" data-screen="LEVEL_SELECT">
+              LEVELS
+            </button>
+          </div>
+
+          <div class="glass-card glass-card--compact">
+            <span class="card-kicker">GAMEPLAY PLACEHOLDER</span>
+            <h2 id="gameplay-heading" class="card-title">Amphitheater Stage Ready</h2>
+            <p class="card-copy">
+              The rendering stage, game loop, and responsive canvas are initialized.
+              Interactive rail tilting, charge balancing, and dampener timing will be added in Phase 2.
+            </p>
+            <div class="placeholder-stats">
+              <div class="stat-pill">
+                <span class="stat-label">CANVAS ENGINE</span>
+                <span class="stat-value">ACTIVE</span>
+              </div>
+              <div class="stat-pill">
+                <span class="stat-label">MODE</span>
+                <span class="stat-value">FOUNDATION</span>
+              </div>
+            </div>
+            <div class="card-actions">
+              <button type="button" class="btn btn-small" data-action="navigate" data-screen="MENU">
+                <span class="btn-label">RETURN TO MENU</span>
+                <span class="btn-accent" aria-hidden="true"></span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Level Select Placeholder Screen -->
+        <section id="screen-level-select" class="screen screen-panel" aria-labelledby="levels-heading" hidden>
+          <div class="panel-topbar">
+            <button type="button" class="btn-ghost" data-action="navigate" data-screen="MENU">
+              &larr; MENU
+            </button>
+            <div class="hud-readout">
+              <span class="hud-tag">AMPHITHEATER HALLS</span>
+            </div>
+            <span class="topbar-spacer" aria-hidden="true"></span>
+          </div>
+
+          <div class="glass-card glass-card--wide">
+            <span class="card-kicker">LEVEL SELECT PLACEHOLDER</span>
+            <h2 id="levels-heading" class="card-title">Acoustic Chambers</h2>
+            <p class="card-copy">
+              Five percussion amphitheaters are planned for the next development phase.
+            </p>
+
+            <div class="level-grid" role="list" aria-label="Planned levels">
+              <div class="level-slot" role="listitem">
+                <span class="level-index">01</span>
+                <span class="level-name">Cedar Overture</span>
+                <span class="level-status">Phase 2</span>
+              </div>
+              <div class="level-slot" role="listitem">
+                <span class="level-index">02</span>
+                <span class="level-name">Resonator Arch</span>
+                <span class="level-status">Phase 2</span>
+              </div>
+              <div class="level-slot" role="listitem">
+                <span class="level-index">03</span>
+                <span class="level-name">Syncopated Tier</span>
+                <span class="level-status">Phase 2</span>
+              </div>
+              <div class="level-slot" role="listitem">
+                <span class="level-index">04</span>
+                <span class="level-name">Harmonic Switchback</span>
+                <span class="level-status">Phase 2</span>
+              </div>
+              <div class="level-slot" role="listitem">
+                <span class="level-index">05</span>
+                <span class="level-name">Grand Amphitheater</span>
+                <span class="level-status">Phase 2</span>
+              </div>
+            </div>
+
+            <div class="card-actions">
+              <button type="button" class="btn btn-small" data-action="navigate" data-screen="MENU">
+                <span class="btn-label">BACK TO MENU</span>
+                <span class="btn-accent" aria-hidden="true"></span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- How To Play Screen -->
+        <section id="screen-how-to-play" class="screen screen-panel" aria-labelledby="howto-heading" hidden>
+          <div class="panel-topbar">
+            <button type="button" class="btn-ghost" data-action="navigate" data-screen="MENU">
+              &larr; MENU
+            </button>
+            <div class="hud-readout">
+              <span class="hud-tag">FIELD MANUAL</span>
+            </div>
+            <span class="topbar-spacer" aria-hidden="true"></span>
+          </div>
+
+          <div class="glass-card glass-card--wide">
+            <span class="card-kicker">HOW TO PLAY</span>
+            <h2 id="howto-heading" class="card-title">Principles of the Inclinometer</h2>
+            <div class="guide-grid">
+              <article class="guide-item">
+                <span class="guide-num">01</span>
+                <h3>Tilt Switchback Rails</h3>
+                <p>Adjust mallet-pitch angles to guide harmonic loads smoothly across stepped marimba rails.</p>
+              </article>
+              <article class="guide-item">
+                <span class="guide-num">02</span>
+                <h3>Separate Like Charges</h3>
+                <p>Prevent identically charged nodes from occupying the same rail simultaneously to avoid resonance overload.</p>
+              </article>
+              <article class="guide-item">
+                <span class="guide-num">03</span>
+                <h3>Respect Off-Beat Dampeners</h3>
+                <p>Time your rail adjustments around rhythmic acoustic dampeners pulsing through the amphitheater.</p>
+              </article>
+            </div>
+            <div class="card-actions">
+              <button type="button" class="btn btn-small" data-action="navigate" data-screen="MENU">
+                <span class="btn-label">BACK TO MENU</span>
+                <span class="btn-accent" aria-hidden="true"></span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Settings Screen -->
+        <section id="screen-settings" class="screen screen-panel" aria-labelledby="settings-heading" hidden>
+          <div class="panel-topbar">
+            <button type="button" class="btn-ghost" data-action="navigate" data-screen="MENU">
+              &larr; MENU
+            </button>
+            <div class="hud-readout">
+              <span class="hud-tag">PREFERENCES</span>
+            </div>
+            <span class="topbar-spacer" aria-hidden="true"></span>
+          </div>
+
+          <div class="glass-card glass-card--compact">
+            <span class="card-kicker">SETTINGS</span>
+            <h2 id="settings-heading" class="card-title">Stage &amp; Display</h2>
+
+            <div class="settings-list">
+              <label class="setting-row" for="setting-volume">
+                <span class="setting-info">
+                  <span class="setting-title">Acoustic Volume (Placeholder)</span>
+                  <span class="setting-desc">Audio engine reserved for upcoming phase</span>
+                </span>
+                <span class="setting-control">
+                  <input id="setting-volume" type="range" min="0" max="100" value="75" data-setting="volume" />
+                  <span id="setting-volume-value" class="setting-value">75%</span>
+                </span>
+              </label>
+
+              <label class="setting-row" for="setting-guides">
+                <span class="setting-info">
+                  <span class="setting-title">Inclinometer Markings</span>
+                  <span class="setting-desc">Display arc ticks and angle guides on stage</span>
+                </span>
+                <span class="setting-control">
+                  <input id="setting-guides" type="checkbox" checked data-setting="showGuides" />
+                </span>
+              </label>
+
+              <label class="setting-row" for="setting-motion">
+                <span class="setting-info">
+                  <span class="setting-title">Reduced Motion</span>
+                  <span class="setting-desc">Soften background rhythm and node oscillation</span>
+                </span>
+                <span class="setting-control">
+                  <input id="setting-motion" type="checkbox" data-setting="reducedMotion" />
+                </span>
+              </label>
+            </div>
+
+            <div class="card-actions">
+              <button type="button" class="btn btn-small" data-action="navigate" data-screen="MENU">
+                <span class="btn-label">SAVE &amp; RETURN</span>
+                <span class="btn-accent" aria-hidden="true"></span>
+              </button>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script defer src="js/game.js"></script>
+  <script defer src="js/main.js"></script>
+</body>
+</html>
