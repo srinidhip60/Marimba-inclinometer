@@ -5,8 +5,9 @@
   const Entities = global.MarimbaEntities;
   const Levels = global.MarimbaLevels;
   const State = global.MarimbaState;
+  const Environment = global.MarimbaEnvironment;
 
-  if (!Config || !Entities || !Levels || !State) {
+  if (!Config || !Entities || !Levels || !State || !Environment) {
     console.error("Marimba Inclinometer: Required architecture modules failed to load.");
     return;
   }
@@ -24,9 +25,10 @@
   const scoringSystem = State.createScoringSystem();
   const levelCompletion = State.createLevelCompletionState();
   const settings = State.createGameSettings();
+  const environmentState = Environment.createEnvironmentState();
 
   /**
-   * Central game state coordinating Phase 3 modular architecture and rendering scene.
+   * Central game state coordinating Phase 3 modular architecture and Phase 4 environment scene.
    */
   const gameState = {
     currentState: GAME_STATES.MENU,
@@ -47,9 +49,10 @@
     collision: collisionManager,
     scoring: scoringSystem,
     levelCompletion,
+    environment: environmentState,
     ambient: {
       inclinometerAngle: 0,
-      pulseRings: Config.AMBIENT_SCENE.pulseRings.slice(),
+      pulseRings: environmentState.pulseRings,
       rails: Config.AMBIENT_SCENE.rails.map((rail) => ({ ...rail })),
       nodes: Config.AMBIENT_SCENE.nodes.map((node) => ({ ...node })),
     },
@@ -437,6 +440,18 @@
   }
 
   /**
+   * Updates ambient background animations and active gameplay timers (frozen when PAUSED).
+   */
+  function updateBackground(deltaTime) {
+    const isPaused = gameState.currentState === GAME_STATES.PAUSED;
+    Environment.updateBackground(deltaTime, environmentState, {
+      isPaused,
+      reducedMotion: settings.reducedMotion,
+    });
+    gameState.ambient.inclinometerAngle = environmentState.inclinometerAngle;
+  }
+
+  /**
    * Updates ambient background timers and active gameplay stage pulse (frozen when PAUSED).
    */
   function updateGame(deltaTime) {
@@ -444,13 +459,9 @@
 
     if (gameState.currentState !== GAME_STATES.PAUSED) {
       gameState.elapsedTime += deltaTime * motionFactor;
-      gameState.ambient.inclinometerAngle = Math.sin(gameState.elapsedTime * 0.48) * 0.045;
-
-      for (let i = 0; i < gameState.ambient.pulseRings.length; i += 1) {
-        gameState.ambient.pulseRings[i] =
-          (gameState.ambient.pulseRings[i] + deltaTime * 0.14 * motionFactor) % 1;
-      }
     }
+
+    updateBackground(deltaTime);
 
     if (gameState.currentState === GAME_STATES.GAMEPLAY) {
       gameState.gameplay.stageTime += deltaTime * motionFactor;
@@ -483,187 +494,30 @@
     drawScreenVignette(ctx);
   }
 
+  function drawAmphitheater(ctx) {
+    Environment.drawAmphitheater(ctx, environmentState);
+  }
+
+  function drawStage(ctx) {
+    Environment.drawStage(ctx, environmentState, settings.showGuides);
+  }
+
+  function drawLighting(ctx) {
+    Environment.drawLighting(ctx, environmentState);
+  }
+
+  function drawParticles(ctx) {
+    Environment.drawParticles(ctx, environmentState);
+  }
+
   /**
-   * Draws the percussion amphitheater environment, arches, rhythm pulses, and inclinometer markings.
+   * Draws the percussion amphitheater environment, stage floor, lighting, and drifting particles.
    */
   function drawBackground(ctx) {
-    const bgGrad = ctx.createLinearGradient(0, 0, 0, LOGICAL_HEIGHT);
-    bgGrad.addColorStop(0, PALETTE.bgTop);
-    bgGrad.addColorStop(0.55, PALETTE.bgMid);
-    bgGrad.addColorStop(1, PALETTE.bgBottom);
-    ctx.fillStyle = bgGrad;
-    ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
-
-    // Soft teal/navy amphitheater stage lighting
-    const centerGlow = ctx.createRadialGradient(640, 355, 45, 640, 365, 580);
-    centerGlow.addColorStop(0, "rgba(25, 76, 98, 0.24)");
-    centerGlow.addColorStop(0.5, "rgba(15, 32, 62, 0.14)");
-    centerGlow.addColorStop(1, "rgba(6, 11, 22, 0)");
-    ctx.fillStyle = centerGlow;
-    ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
-
-    // Subtle warm gold acoustic crown glow at upper center
-    const crownGlow = ctx.createRadialGradient(640, 120, 10, 640, 140, 360);
-    crownGlow.addColorStop(0, "rgba(230, 194, 122, 0.08)");
-    crownGlow.addColorStop(1, "rgba(230, 194, 122, 0)");
-    ctx.fillStyle = crownGlow;
-    ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
-
-    drawAmphitheaterArchitecture(ctx);
-    drawRhythmPatterns(ctx);
-
-    if (gameState.settings.showGuides) {
-      drawInclinometerMarkings(ctx);
-    }
-  }
-
-  function drawAmphitheaterArchitecture(ctx) {
-    const cx = LOGICAL_WIDTH * 0.5;
-    const cy = LOGICAL_HEIGHT * 0.86;
-
-    ctx.save();
-
-    const tierRadii = [240, 330, 425, 525, 630, 740];
-    tierRadii.forEach((radius, index) => {
-      ctx.beginPath();
-      ctx.ellipse(cx, cy, radius * 1.15, radius * 0.68, 0, Math.PI * 1.06, Math.PI * 1.94);
-      ctx.strokeStyle = index % 2 === 0 ? PALETTE.archStroke : "rgba(125, 162, 208, 0.08)";
-      ctx.lineWidth = index === 2 ? 1.5 : 1;
-      ctx.stroke();
-    });
-
-    const ribCount = 12;
-    for (let i = 0; i <= ribCount; i += 1) {
-      const angle = Math.PI * 1.08 + (i / ribCount) * (Math.PI * 0.84);
-      const innerR = 235;
-      const outerR = 745;
-      const x1 = cx + Math.cos(angle) * innerR * 1.15;
-      const y1 = cy + Math.sin(angle) * innerR * 0.68;
-      const x2 = cx + Math.cos(angle) * outerR * 1.15;
-      const y2 = cy + Math.sin(angle) * outerR * 0.68;
-
-      ctx.beginPath();
-      ctx.moveTo(x1, y1);
-      ctx.lineTo(x2, y2);
-      ctx.strokeStyle = "rgba(110, 148, 196, 0.07)";
-      ctx.lineWidth = 1;
-      ctx.stroke();
-    }
-
-    // Proscenium acoustic arch
-    ctx.beginPath();
-    ctx.ellipse(cx, 370, 520, 295, 0, Math.PI * 1.04, Math.PI * 1.96);
-    ctx.strokeStyle = PALETTE.archHighlight;
-    ctx.lineWidth = 1.25;
-    ctx.stroke();
-
-    ctx.restore();
-  }
-
-  function drawRhythmPatterns(ctx) {
-    const cx = LOGICAL_WIDTH * 0.5;
-    const cy = LOGICAL_HEIGHT * 0.5;
-
-    ctx.save();
-
-    gameState.ambient.pulseRings.forEach((progress) => {
-      const radius = 95 + progress * 380;
-      const alpha = (1 - progress) * 0.14;
-
-      ctx.beginPath();
-      ctx.ellipse(cx, cy, radius * 1.28, radius * 0.68, 0, 0, Math.PI * 2);
-      ctx.strokeStyle = `rgba(45, 212, 191, ${alpha.toFixed(3)})`;
-      ctx.lineWidth = 1.2;
-      ctx.stroke();
-    });
-
-    const beatTicks = 24;
-    const staveRadiusX = 460;
-    const staveRadiusY = 230;
-    for (let i = 0; i <= beatTicks; i += 1) {
-      const frac = i / beatTicks;
-      const angle = Math.PI * 1.18 + frac * (Math.PI * 0.64);
-      const isAccent = i % 4 === 0;
-      const wave = Math.sin(gameState.elapsedTime * 1.8 - i * 0.45) * 0.5 + 0.5;
-      const tickLen = (isAccent ? 12 : 6) + wave * 4;
-
-      const x1 = cx + Math.cos(angle) * staveRadiusX;
-      const y1 = 360 + Math.sin(angle) * staveRadiusY;
-      const x2 = cx + Math.cos(angle) * (staveRadiusX + tickLen);
-      const y2 = 360 + Math.sin(angle) * (staveRadiusY + tickLen);
-
-      ctx.beginPath();
-      ctx.moveTo(x1, y1);
-      ctx.lineTo(x2, y2);
-      ctx.strokeStyle = isAccent
-        ? `rgba(230, 194, 122, ${(0.18 + wave * 0.22).toFixed(3)})`
-        : `rgba(45, 212, 191, ${(0.1 + wave * 0.14).toFixed(3)})`;
-      ctx.lineWidth = isAccent ? 1.5 : 1;
-      ctx.stroke();
-    }
-
-    ctx.restore();
-  }
-
-  function drawInclinometerMarkings(ctx) {
-    const cx = LOGICAL_WIDTH * 0.5;
-    const cy = LOGICAL_HEIGHT * 0.5;
-    const dialRadius = 290;
-
-    ctx.save();
-
-    [-1, 1].forEach((dir) => {
-      const startAngle = dir === -1 ? Math.PI * 1.32 : Math.PI * 0.32;
-      const endAngle = dir === -1 ? Math.PI * 1.68 : Math.PI * 0.68;
-
-      ctx.beginPath();
-      ctx.arc(cx, cy, dialRadius, startAngle, endAngle);
-      ctx.strokeStyle = "rgba(148, 179, 214, 0.14)";
-      ctx.lineWidth = 1;
-      ctx.stroke();
-
-      const steps = 18;
-      for (let i = 0; i <= steps; i += 1) {
-        const angle = startAngle + (i / steps) * (endAngle - startAngle);
-        const isMajor = i % 3 === 0;
-        const inner = dialRadius - (isMajor ? 10 : 5);
-        const outer = dialRadius + (isMajor ? 3 : 0);
-
-        ctx.beginPath();
-        ctx.moveTo(cx + Math.cos(angle) * inner, cy + Math.sin(angle) * inner);
-        ctx.lineTo(cx + Math.cos(angle) * outer, cy + Math.sin(angle) * outer);
-        ctx.strokeStyle = isMajor ? PALETTE.tickGold : PALETTE.tickMuted;
-        ctx.lineWidth = isMajor ? 1.3 : 1;
-        ctx.stroke();
-      }
-    });
-
-    ctx.translate(cx, cy);
-    ctx.rotate(gameState.ambient.inclinometerAngle);
-
-    ctx.beginPath();
-    ctx.moveTo(-360, 0);
-    ctx.lineTo(-270, 0);
-    ctx.moveTo(270, 0);
-    ctx.lineTo(360, 0);
-    ctx.strokeStyle = "rgba(45, 212, 191, 0.2)";
-    ctx.lineWidth = 1;
-    ctx.setLineDash([4, 6]);
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    [-270, 270].forEach((dx) => {
-      ctx.beginPath();
-      ctx.moveTo(dx, -4);
-      ctx.lineTo(dx + 4, 0);
-      ctx.lineTo(dx, 4);
-      ctx.lineTo(dx - 4, 0);
-      ctx.closePath();
-      ctx.fillStyle = "rgba(230, 194, 122, 0.45)";
-      ctx.fill();
-    });
-
-    ctx.restore();
+    drawAmphitheater(ctx);
+    drawStage(ctx);
+    drawLighting(ctx);
+    drawParticles(ctx);
   }
 
   function drawRoundedRectPath(ctx, x, y, width, height, radius) {
@@ -1138,16 +992,22 @@
     scoringSystem,
     levelCompletion,
     settings,
+    environmentState,
     gameState,
     initializeGame,
     init: initializeGame,
     initializeGameplay,
     loadLevel,
+    updateBackground,
     updateGame,
     update: updateGame,
     drawGame,
     draw: drawGame,
     drawBackground,
+    drawAmphitheater,
+    drawStage,
+    drawLighting,
+    drawParticles,
     drawRails,
     drawNodes,
     drawHUD,
