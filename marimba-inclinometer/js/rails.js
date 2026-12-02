@@ -166,6 +166,20 @@
       },
       assignedNodeIds: [],
       loadSum: 0,
+      currentLoad: 0,
+      maxSafeLoad:
+        spec && typeof spec.maxSafeLoad === "number" && spec.maxSafeLoad > 0
+          ? spec.maxSafeLoad
+          : 2.5,
+      configuredMaxSafeLoad:
+        spec && typeof spec.maxSafeLoad === "number" && spec.maxSafeLoad > 0
+          ? spec.maxSafeLoad
+          : null,
+      loadRatio: 0,
+      balancePercent: 100,
+      tiltValue: 0,
+      stabilityStatus: "STABLE",
+      isOverloaded: false,
       netTorque: 0,
     };
   }
@@ -349,27 +363,40 @@
     ctx.fillStyle = PALETTE.railShadow;
     ctx.fill();
 
-    // 3. Outer distinct rail boundary aura
+    // 3. Outer distinct rail boundary aura (shifts to amber/coral on caution/overload)
+    const isOverloaded = Boolean(rail.isOverloaded || rail.stabilityStatus === "OVERLOADED");
+    const isCaution = !isOverloaded && rail.stabilityStatus === "CAUTION";
+    const auraPulse = isOverloaded ? 0.38 + 0.24 * Math.sin(time * 7) : 0.24;
+    const auraStroke = isOverloaded
+      ? `rgba(248, 113, 113, ${auraPulse.toFixed(3)})`
+      : isCaution
+        ? "rgba(230, 194, 122, 0.42)"
+        : isGoldAccent
+          ? "rgba(230, 194, 122, 0.24)"
+          : "rgba(45, 212, 191, 0.24)";
+
     drawRoundedRectPath(ctx, -halfLen - 2, -halfThick - 2, length + 4, rail.thickness + 4, halfThick + 2);
-    ctx.strokeStyle = isGoldAccent
-      ? "rgba(230, 194, 122, 0.24)"
-      : "rgba(45, 212, 191, 0.24)";
-    ctx.lineWidth = 1.25;
+    ctx.strokeStyle = auraStroke;
+    ctx.lineWidth = isOverloaded ? 2.4 : 1.25;
     ctx.stroke();
 
     // 4. Main rounded marimba rail chassis
     const bodyGrad = ctx.createLinearGradient(0, -halfThick, 0, halfThick);
-    bodyGrad.addColorStop(0, "#1c3054");
-    bodyGrad.addColorStop(0.55, rail.color || PALETTE.railBody);
+    bodyGrad.addColorStop(0, isOverloaded ? "#3b1828" : "#1c3054");
+    bodyGrad.addColorStop(0.55, isOverloaded ? "#291220" : rail.color || PALETTE.railBody);
     bodyGrad.addColorStop(1, "#0d182d");
 
     drawRoundedRectPath(ctx, -halfLen, -halfThick, length, rail.thickness, halfThick);
     ctx.fillStyle = bodyGrad;
     ctx.fill();
-    ctx.strokeStyle = isGoldAccent
-      ? "rgba(230, 194, 122, 0.56)"
-      : "rgba(45, 212, 191, 0.56)";
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = isOverloaded
+      ? "rgba(248, 113, 113, 0.85)"
+      : isCaution
+        ? "rgba(230, 194, 122, 0.72)"
+        : isGoldAccent
+          ? "rgba(230, 194, 122, 0.56)"
+          : "rgba(45, 212, 191, 0.56)";
+    ctx.lineWidth = isOverloaded ? 1.8 : 1.5;
     ctx.stroke();
 
     // 5. Crisp top edge highlight
@@ -500,18 +527,35 @@
     ctx.fillStyle = "rgba(8, 16, 32, 0.85)";
     drawRoundedRectPath(ctx, badgeX - 14, badgeY - 9, 28, 18, 5);
     ctx.fill();
-    ctx.strokeStyle = "rgba(45, 212, 191, 0.45)";
+    ctx.strokeStyle = isOverloaded
+      ? "rgba(248, 113, 113, 0.72)"
+      : "rgba(45, 212, 191, 0.45)";
     ctx.lineWidth = 1;
     ctx.stroke();
-    ctx.fillStyle = PALETTE.teal;
+    ctx.fillStyle = isOverloaded ? PALETTE.danger : PALETTE.teal;
     ctx.fillText(rail.label, badgeX, badgeY + 0.5);
 
-    // Endpoint micro-marker ("OUT" / target ring dot)
+    // Per-rail load & stability readout pill near end indicator
     const endBadgeX = rail.end.x + dirSign * 22;
     const endBadgeY = rail.end.y;
-    ctx.fillStyle = "rgba(230, 194, 122, 0.72)";
+    ctx.fillStyle = isOverloaded
+      ? "rgba(248, 113, 113, 0.9)"
+      : isCaution
+        ? "rgba(230, 194, 122, 0.85)"
+        : "rgba(230, 194, 122, 0.72)";
     ctx.font = "600 8px 'JetBrains Mono', Consolas, monospace";
-    ctx.fillText("END", endBadgeX, endBadgeY + 0.5);
+    ctx.fillText(isOverloaded ? "OVLD" : "END", endBadgeX, endBadgeY + 0.5);
+
+    if (typeof rail.currentLoad === "number" && typeof rail.maxSafeLoad === "number") {
+      const loadText = `${rail.currentLoad.toFixed(1)}/${rail.maxSafeLoad.toFixed(1)}`;
+      ctx.font = "600 8.5px 'JetBrains Mono', Consolas, monospace";
+      ctx.fillStyle = isOverloaded
+        ? PALETTE.danger
+        : isCaution
+          ? PALETTE.gold
+          : "rgba(155, 176, 202, 0.72)";
+      ctx.fillText(loadText, endBadgeX, endBadgeY + 13);
+    }
 
     ctx.restore();
   }

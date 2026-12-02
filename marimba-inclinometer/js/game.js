@@ -8,8 +8,9 @@
   const State = global.MarimbaState;
   const Environment = global.MarimbaEnvironment;
   const Inclinometer = global.MarimbaInclinometer;
+  const Balancing = global.MarimbaBalancing;
 
-  if (!Config || !Rails || !Entities || !Levels || !State || !Environment || !Inclinometer) {
+  if (!Config || !Rails || !Entities || !Levels || !State || !Environment || !Inclinometer || !Balancing) {
     console.error("Marimba Inclinometer: Required architecture modules failed to load.");
     return;
   }
@@ -69,7 +70,15 @@
       dampenerTiming: null,
       targetBalance: null,
       totalLoad: 0,
+      totalCurrentLoad: 0,
+      totalMaxSafeLoad: 0,
+      loadStatus: "NORMAL",
       balance: 100,
+      stabilityPercent: 100,
+      stabilityStatus: "STABLE",
+      isOverloaded: false,
+      canCompleteLevel: true,
+      overloadWarning: "",
       moves: 0,
       score: 0,
       pitchAngleDeg: 0,
@@ -92,9 +101,13 @@
     motionInput: null,
     hudLevel: null,
     hudBalance: null,
+    hudLoad: null,
+    hudStability: null,
     hudMoves: null,
     hudRhythm: null,
     hudStagePill: null,
+    overloadWarning: null,
+    overloadWarningText: null,
     levelSelectGrid: null,
     btnPause: null,
     pauseOverlay: null,
@@ -117,9 +130,13 @@
 
     dom.hudLevel = document.getElementById("hud-level");
     dom.hudBalance = document.getElementById("hud-balance");
+    dom.hudLoad = document.getElementById("hud-load");
+    dom.hudStability = document.getElementById("hud-stability");
     dom.hudMoves = document.getElementById("hud-moves");
     dom.hudRhythm = document.getElementById("hud-rhythm");
     dom.hudStagePill = document.getElementById("hud-stage-pill");
+    dom.overloadWarning = document.getElementById("overload-warning");
+    dom.overloadWarningText = document.getElementById("overload-warning-text");
     dom.levelSelectGrid = document.getElementById("level-select-grid");
     dom.btnPause = document.getElementById("btn-pause");
     dom.pauseOverlay = document.getElementById("pause-overlay");
@@ -449,8 +466,27 @@
     });
   }
 
+  function applyStatusToneClass(element, status) {
+    if (!element) {
+      return;
+    }
+    element.classList.remove(
+      "hud-stat-value--teal",
+      "hud-stat-value--gold",
+      "hud-stat-value--danger"
+    );
+    if (status === "OVERLOADED" || status === "OVERLOAD") {
+      element.classList.add("hud-stat-value--danger");
+    } else if (status === "CAUTION" || status === "HIGH") {
+      element.classList.add("hud-stat-value--gold");
+    } else {
+      element.classList.add("hud-stat-value--teal");
+    }
+  }
+
   function syncGameplayControlsUI() {
     const isPaused = gameState.currentState === GAME_STATES.PAUSED;
+    const isOverloaded = Boolean(gameState.gameplay.isOverloaded);
 
     if (dom.pauseOverlay) {
       dom.pauseOverlay.hidden = !isPaused;
@@ -466,6 +502,24 @@
     }
     if (dom.hudBalance) {
       dom.hudBalance.textContent = `${gameState.gameplay.balance}%`;
+      applyStatusToneClass(
+        dom.hudBalance,
+        isOverloaded
+          ? "OVERLOADED"
+          : gameState.gameplay.balance < 75
+            ? "CAUTION"
+            : "STABLE"
+      );
+    }
+    if (dom.hudLoad) {
+      dom.hudLoad.textContent =
+        `${gameState.gameplay.loadStatus} ${gameState.gameplay.totalCurrentLoad.toFixed(1)}/${gameState.gameplay.totalMaxSafeLoad.toFixed(1)}`;
+      applyStatusToneClass(dom.hudLoad, gameState.gameplay.loadStatus);
+    }
+    if (dom.hudStability) {
+      dom.hudStability.textContent =
+        `${gameState.gameplay.stabilityStatus} ${gameState.gameplay.stabilityPercent}%`;
+      applyStatusToneClass(dom.hudStability, gameState.gameplay.stabilityStatus);
     }
     if (dom.hudMoves) {
       dom.hudMoves.textContent = String(gameState.gameplay.moves);
@@ -476,6 +530,12 @@
     if (dom.hudStagePill) {
       dom.hudStagePill.textContent =
         `${gameState.gameplay.levelCode} · ${gameState.gameplay.levelName.toUpperCase()}`;
+    }
+    if (dom.overloadWarning) {
+      dom.overloadWarning.hidden = !isOverloaded;
+      if (dom.overloadWarningText && gameState.gameplay.overloadWarning) {
+        dom.overloadWarningText.textContent = gameState.gameplay.overloadWarning;
+      }
     }
   }
 
@@ -552,8 +612,53 @@
     setGameState(GAME_STATES.GAMEPLAY);
   }
 
+  function calculateLoadDistribution(rails, nodes, inclino) {
+    return Balancing.calculateLoadDistribution(
+      rails || gameState.gameplay.rails,
+      nodes || gameState.gameplay.nodes,
+      inclino || inclinometer
+    );
+  }
+
+  function checkOverload(rails) {
+    return Balancing.checkOverload(rails || gameState.gameplay.rails);
+  }
+
+  function calculateStability(rails, balancePercent, overloadInfo) {
+    return Balancing.calculateStability(
+      rails || gameState.gameplay.rails,
+      balancePercent != null ? balancePercent : gameState.gameplay.balance,
+      overloadInfo
+    );
+  }
+
+  function updateRailBalance(rails, nodes, inclino) {
+    const snapshot = Balancing.updateRailBalance(
+      rails || gameState.gameplay.rails,
+      nodes || gameState.gameplay.nodes,
+      inclino || inclinometer
+    );
+
+    gameState.gameplay.balance = snapshot.balancePercent;
+    gameState.gameplay.totalCurrentLoad = snapshot.totalCurrentLoad;
+    gameState.gameplay.totalMaxSafeLoad = snapshot.totalMaxSafeLoad;
+    gameState.gameplay.loadStatus = snapshot.loadStatus;
+    gameState.gameplay.stabilityPercent = snapshot.stabilityPercent;
+    gameState.gameplay.stabilityStatus = snapshot.stabilityStatus;
+    gameState.gameplay.isOverloaded = snapshot.isOverloaded;
+    gameState.gameplay.canCompleteLevel = snapshot.canCompleteLevel;
+    gameState.gameplay.overloadWarning = snapshot.overload.warningMessage;
+
+    levelCompletion.setCompletionLock(
+      snapshot.isOverloaded,
+      snapshot.overload.warningMessage
+    );
+
+    return snapshot;
+  }
+
   /**
-   * Synchronizes switchback rail inclinations and static node placements to the inclinometer angle.
+   * Synchronizes switchback rail inclinations, static node placements, and load balance to the inclinometer.
    */
   function syncSceneToInclinometer() {
     const rails = gameState.gameplay.rails;
@@ -578,6 +683,8 @@
     });
 
     gameState.gameplay.pitchAngleDeg = inclinometer.currentAngleDeg;
+    updateRailBalance(rails, nodes, inclinometer);
+    syncGameplayControlsUI();
   }
 
   function handleInclinometerInput(inputEvent) {
@@ -1079,6 +1186,7 @@
     environment: Environment,
     rails: Rails,
     Inclinometer,
+    Balancing,
     inclinometer,
     backgroundState,
     gameState,
@@ -1089,6 +1197,10 @@
     createRail,
     getRailPosition,
     getRailAngle,
+    calculateLoadDistribution,
+    updateRailBalance,
+    calculateStability,
+    checkOverload,
     updateGame,
     update: updateGame,
     updateBackground,

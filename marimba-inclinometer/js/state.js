@@ -260,6 +260,8 @@
     return {
       status: COMPLETION_STATUSES.NOT_STARTED,
       isCompleted: false,
+      isBlocked: false,
+      blockedReason: null,
       balanceAchieved: false,
       balanceHoldElapsed: 0,
       requiredHoldSec: Config.PHYSICS_CONFIG.defaultRequiredHoldSec,
@@ -272,6 +274,8 @@
         const target = (levelConfig && levelConfig.targetBalance) || {};
         this.status = COMPLETION_STATUSES.NOT_STARTED;
         this.isCompleted = false;
+        this.isBlocked = false;
+        this.blockedReason = null;
         this.balanceAchieved = false;
         this.balanceHoldElapsed = 0;
         this.requiredHoldSec =
@@ -282,6 +286,18 @@
         this.finalScore = 0;
       },
 
+      setCompletionLock(isBlocked, reason) {
+        this.isBlocked = Boolean(isBlocked);
+        this.blockedReason = this.isBlocked ? reason || "Rail overload detected" : null;
+        if (this.isBlocked && !this.isCompleted) {
+          this.balanceAchieved = false;
+          this.balanceHoldElapsed = 0;
+          if (this.status === COMPLETION_STATUSES.HOLDING_BALANCE) {
+            this.status = COMPLETION_STATUSES.IN_PROGRESS;
+          }
+        }
+      },
+
       beginLevel() {
         if (this.status === COMPLETION_STATUSES.NOT_STARTED) {
           this.status = COMPLETION_STATUSES.IN_PROGRESS;
@@ -290,6 +306,13 @@
 
       updateHoldProgress(isBalanced, deltaTime, timestamp) {
         if (this.isCompleted || this.status === COMPLETION_STATUSES.FAILED) {
+          return this.status;
+        }
+
+        if (this.isBlocked) {
+          this.balanceAchieved = false;
+          this.balanceHoldElapsed = 0;
+          this.status = COMPLETION_STATUSES.IN_PROGRESS;
           return this.status;
         }
 
@@ -315,12 +338,16 @@
       },
 
       markCompleted(score, stars, timestamp) {
+        if (this.isBlocked) {
+          return false;
+        }
         this.status = COMPLETION_STATUSES.COMPLETED;
         this.isCompleted = true;
         this.balanceAchieved = true;
         this.finalScore = Math.max(0, Math.round(Number(score) || 0));
         this.stars = Math.max(0, Math.min(3, Math.round(Number(stars) || 0)));
         this.completedAt = Number(timestamp) || Date.now();
+        return true;
       },
 
       markFailed(reason) {

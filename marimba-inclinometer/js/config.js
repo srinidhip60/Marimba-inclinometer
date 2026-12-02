@@ -54,6 +54,8 @@
     goldSoft: "rgba(230, 194, 122, 0.32)",
     neutral: "#9fb3cc",
     neutralSoft: "rgba(159, 179, 204, 0.26)",
+    danger: "#f87171",
+    dangerSoft: "rgba(248, 113, 113, 0.36)",
     tickMuted: "rgba(155, 176, 202, 0.28)",
     tickGold: "rgba(230, 194, 122, 0.55)",
   });
@@ -156,7 +158,7 @@
 
   const GAME_CONFIG = Object.freeze({
     title: "MARIMBA INCLINOMETER",
-    phase: 6,
+    phase: 7,
     totalLevels: 5,
     stage: Object.freeze({
       logicalWidth: LOGICAL_WIDTH,

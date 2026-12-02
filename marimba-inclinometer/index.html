@@ -66,6 +66,14 @@
                 <span id="hud-balance" class="hud-stat-value hud-stat-value--teal">100%</span>
               </div>
               <div class="hud-stat">
+                <span class="hud-stat-label">LOAD</span>
+                <span id="hud-load" class="hud-stat-value hud-stat-value--teal">NORMAL</span>
+              </div>
+              <div class="hud-stat">
+                <span class="hud-stat-label">STABILITY</span>
+                <span id="hud-stability" class="hud-stat-value hud-stat-value--teal">STABLE 100%</span>
+              </div>
+              <div class="hud-stat">
                 <span class="hud-stat-label">MOVES</span>
                 <span id="hud-moves" class="hud-stat-value">0</span>
               </div>
@@ -89,6 +97,11 @@
           </header>
 
           <div class="gameplay-stage-spacer">
+            <div id="overload-warning" class="overload-banner" role="status" aria-live="polite" hidden>
+              <span class="overload-dot" aria-hidden="true"></span>
+              <span id="overload-warning-text">OVERLOAD WARNING · REDUCE RAIL INCLINATION</span>
+            </div>
+
             <div id="pause-overlay" class="pause-overlay" hidden>
               <div class="glass-card glass-card--pause" role="dialog" aria-modal="false" aria-labelledby="pause-heading">
                 <span class="card-kicker">AMPHITHEATER SUSPENDED</span>
@@ -287,6 +300,7 @@
   <script defer src="js/state.js"></script>
   <script defer src="js/environment.js"></script>
   <script defer src="js/inclinometer.js"></script>
+  <script defer src="js/balancing.js"></script>
   <script defer src="js/game.js"></script>
   <script defer src="js/main.js"></script>
 </body>

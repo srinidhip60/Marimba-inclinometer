@@ -130,9 +130,11 @@ body {
 .gameplay-hud {
   width: 100%;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  column-gap: 12px;
+  row-gap: 10px;
   padding: 8px 14px;
   border-radius: var(--radius-md);
   border: 1px solid var(--border-subtle);
@@ -145,13 +147,15 @@ body {
 
 .hud-brand {
   display: inline-flex;
+  flex: 1 1 auto;
   align-items: center;
+  flex-wrap: wrap;
   gap: 9px;
   min-width: 0;
 }
 
 .hud-brand-title {
-  font-size: clamp(0.68rem, 0.95vw, 0.78rem);
+  font-size: clamp(0.62rem, 0.95vw, 0.78rem);
   font-weight: 600;
   letter-spacing: 0.16em;
   color: var(--text-primary);
@@ -167,27 +171,34 @@ body {
 }
 
 .hud-metrics {
-  display: inline-flex;
+  display: flex;
+  flex: 1 1 100%;
+  order: 3;
   align-items: center;
-  gap: clamp(12px, 1.8vw, 22px);
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px clamp(12px, 1.8vw, 22px);
+  min-width: 0;
 }
 
 .hud-stat {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 6px;
+  display: flex;
+  flex: 1 1 120px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
   font-family: var(--font-mono);
-  white-space: nowrap;
+  min-width: 0;
 }
 
 .hud-stat-label {
-  font-size: 0.64rem;
+  font-size: clamp(0.56rem, 0.7vw, 0.64rem);
   letter-spacing: 0.14em;
   color: var(--text-muted);
 }
 
 .hud-stat-value {
-  font-size: 0.74rem;
+  font-size: clamp(0.62rem, 0.8vw, 0.74rem);
   font-weight: 600;
   letter-spacing: 0.1em;
   color: var(--text-primary);
@@ -201,9 +212,53 @@ body {
   color: var(--accent-gold);
 }
 
-.hud-controls {
+.hud-stat-value--danger {
+  color: #f87171;
+  text-shadow: 0 0 10px rgba(248, 113, 113, 0.45);
+}
+
+.overload-banner {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
   display: inline-flex;
   align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(248, 113, 113, 0.55);
+  background: rgba(34, 12, 22, 0.86);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: #fecaca;
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  white-space: nowrap;
+  box-shadow: 0 6px 22px rgba(248, 113, 113, 0.22);
+  pointer-events: none;
+}
+
+.overload-banner[hidden] {
+  display: none;
+}
+
+.overload-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: #f87171;
+  box-shadow: 0 0 10px rgba(248, 113, 113, 0.9);
+}
+
+.hud-controls {
+  display: inline-flex;
+  flex: 0 0 auto;
+  order: 2;
+  align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
@@ -769,8 +824,31 @@ body {
 
 @media (max-width: 860px) {
   .gameplay-hud {
-    flex-wrap: wrap;
-    row-gap: 6px;
+    justify-content: center;
+  }
+
+  .hud-brand {
+    flex-basis: 100%;
+    justify-content: center;
+    text-align: center;
+  }
+
+  .hud-metrics {
+    order: 2;
+    justify-content: center;
+    column-gap: 18px;
+  }
+
+  .hud-stat {
+    flex: 0 1 120px;
+    align-items: center;
+    text-align: center;
+  }
+
+  .hud-controls {
+    order: 3;
+    flex-basis: 100%;
+    justify-content: center;
   }
 
   .instruction-text {
@@ -779,6 +857,39 @@ body {
 
   .gameplay-instructions {
     justify-content: center;
+  }
+}
+
+@media (max-width: 520px) {
+  .gameplay-hud {
+    padding: 7px 9px;
+    row-gap: 8px;
+  }
+
+  .hud-brand {
+    gap: 6px;
+  }
+
+  .hud-brand-title {
+    white-space: normal;
+    line-height: 1.3;
+  }
+
+  .hud-metrics {
+    gap: 8px 10px;
+  }
+
+  .hud-stat {
+    flex: 1 1 76px;
+  }
+
+  .hud-controls {
+    gap: 6px;
+  }
+
+  .btn-hud {
+    padding: 6px 9px;
+    font-size: 0.62rem;
   }
 }
 
