@@ -1,49 +1,32 @@
 (function (global) {
   "use strict";
 
-  const LOGICAL_WIDTH = 1280;
-  const LOGICAL_HEIGHT = 720;
-  const ASPECT_RATIO = LOGICAL_WIDTH / LOGICAL_HEIGHT;
+  const Config = global.MarimbaConfig;
+  const Entities = global.MarimbaEntities;
+  const Levels = global.MarimbaLevels;
+  const State = global.MarimbaState;
 
-  const GAME_STATES = Object.freeze({
-    MENU: "MENU",
-    LEVEL_SELECT: "LEVEL_SELECT",
-    HOW_TO_PLAY: "HOW_TO_PLAY",
-    SETTINGS: "SETTINGS",
-    GAMEPLAY: "GAMEPLAY",
-    PAUSED: "PAUSED",
-  });
+  if (!Config || !Entities || !Levels || !State) {
+    console.error("Marimba Inclinometer: Required architecture modules failed to load.");
+    return;
+  }
 
-  const SCREEN_ELEMENT_IDS = Object.freeze({
-    [GAME_STATES.MENU]: "screen-menu",
-    [GAME_STATES.LEVEL_SELECT]: "screen-level-select",
-    [GAME_STATES.HOW_TO_PLAY]: "screen-how-to-play",
-    [GAME_STATES.SETTINGS]: "screen-settings",
-    [GAME_STATES.GAMEPLAY]: "screen-gameplay",
-    [GAME_STATES.PAUSED]: "screen-gameplay",
-  });
+  const LOGICAL_WIDTH = Config.LOGICAL_WIDTH;
+  const LOGICAL_HEIGHT = Config.LOGICAL_HEIGHT;
+  const ASPECT_RATIO = Config.ASPECT_RATIO;
+  const GAME_STATES = Config.GAME_STATES;
+  const SCREEN_ELEMENT_IDS = Config.SCREEN_ELEMENT_IDS;
+  const PALETTE = Config.PALETTE;
 
-  const PALETTE = Object.freeze({
-    bgTop: "#060b16",
-    bgMid: "#0b1426",
-    bgBottom: "#08101f",
-    archStroke: "rgba(125, 162, 208, 0.14)",
-    archHighlight: "rgba(230, 194, 122, 0.14)",
-    railBody: "#162540",
-    railEdge: "rgba(164, 194, 228, 0.28)",
-    railShadow: "rgba(2, 6, 15, 0.55)",
-    barTeal: "rgba(45, 212, 191, 0.22)",
-    barGold: "rgba(230, 194, 122, 0.22)",
-    teal: "#2dd4bf",
-    tealSoft: "rgba(45, 212, 191, 0.34)",
-    gold: "#e6c27a",
-    goldSoft: "rgba(230, 194, 122, 0.32)",
-    tickMuted: "rgba(155, 176, 202, 0.28)",
-    tickGold: "rgba(230, 194, 122, 0.55)",
-  });
+  const levelManager = Levels.createLevelManager();
+  const playerState = State.createPlayerState(1);
+  const collisionManager = Entities.createCollisionManager();
+  const scoringSystem = State.createScoringSystem();
+  const levelCompletion = State.createLevelCompletionState();
+  const settings = State.createGameSettings();
 
   /**
-   * Central game state for Phase 2 scene structure.
+   * Central game state coordinating Phase 3 modular architecture and rendering scene.
    */
   const gameState = {
     currentState: GAME_STATES.MENU,
@@ -59,33 +42,29 @@
       y: LOGICAL_HEIGHT * 0.5,
       isInside: false,
     },
-    settings: {
-      volume: 75,
-      showGuides: true,
-      reducedMotion: false,
-    },
+    settings,
+    player: playerState,
+    collision: collisionManager,
+    scoring: scoringSystem,
+    levelCompletion,
     ambient: {
       inclinometerAngle: 0,
-      pulseRings: [0.0, 0.33, 0.66],
-      rails: [
-        { x: 640, y: 248, width: 520, tilt: -0.075, barCount: 13 },
-        { x: 640, y: 392, width: 650, tilt: 0.06, barCount: 17 },
-        { x: 640, y: 536, width: 780, tilt: -0.05, barCount: 21 },
-      ],
-      nodes: [
-        { railIndex: 0, t: 0.22, baseRadius: 8.5, tone: "teal", phase: 0.0 },
-        { railIndex: 0, t: 0.78, baseRadius: 7.5, tone: "gold", phase: 1.4 },
-        { railIndex: 1, t: 0.32, baseRadius: 9.0, tone: "gold", phase: 2.3 },
-        { railIndex: 1, t: 0.68, baseRadius: 8.5, tone: "teal", phase: 3.7 },
-        { railIndex: 2, t: 0.26, baseRadius: 7.5, tone: "teal", phase: 4.9 },
-        { railIndex: 2, t: 0.74, baseRadius: 8.0, tone: "gold", phase: 5.8 },
-      ],
+      pulseRings: Config.AMBIENT_SCENE.pulseRings.slice(),
+      rails: Config.AMBIENT_SCENE.rails.map((rail) => ({ ...rail })),
+      nodes: Config.AMBIENT_SCENE.nodes.map((node) => ({ ...node })),
     },
     gameplay: {
       level: 1,
+      levelCode: "LEVEL 01",
       levelLabel: "LEVEL 01",
+      levelName: "Beginner Balance",
+      difficulty: null,
+      dampenerTiming: null,
+      targetBalance: null,
+      totalLoad: 0,
       balance: 100,
       moves: 0,
+      score: 0,
       rhythmStatus: "READY",
       stageTime: 0,
       rails: [],
@@ -107,6 +86,8 @@
     hudBalance: null,
     hudMoves: null,
     hudRhythm: null,
+    hudStagePill: null,
+    levelSelectGrid: null,
     btnPause: null,
     pauseOverlay: null,
     screens: {},
@@ -130,6 +111,8 @@
     dom.hudBalance = document.getElementById("hud-balance");
     dom.hudMoves = document.getElementById("hud-moves");
     dom.hudRhythm = document.getElementById("hud-rhythm");
+    dom.hudStagePill = document.getElementById("hud-stage-pill");
+    dom.levelSelectGrid = document.getElementById("level-select-grid");
     dom.btnPause = document.getElementById("btn-pause");
     dom.pauseOverlay = document.getElementById("pause-overlay");
 
@@ -167,7 +150,7 @@
     dom.stageFrame.style.width = `${stageWidth}px`;
     dom.stageFrame.style.height = `${stageHeight}px`;
 
-    const dpr = Math.min(global.devicePixelRatio || 1, 2);
+    const dpr = Math.min(global.devicePixelRatio || 1, Config.PHYSICS_CONFIG.maxDpr);
     gameState.dpr = dpr;
 
     const pixelWidth = Math.max(1, Math.round(stageWidth * dpr));
@@ -258,15 +241,14 @@
     }
 
     if (settingKey === "volume") {
-      const value = Number(target.value);
-      gameState.settings.volume = Number.isFinite(value) ? value : 75;
+      settings.updateSetting("volume", target.value);
       if (dom.volumeValue) {
-        dom.volumeValue.textContent = `${gameState.settings.volume}%`;
+        dom.volumeValue.textContent = `${settings.volume}%`;
       }
     } else if (settingKey === "showGuides") {
-      gameState.settings.showGuides = Boolean(target.checked);
+      settings.updateSetting("showGuides", target.checked);
     } else if (settingKey === "reducedMotion") {
-      gameState.settings.reducedMotion = Boolean(target.checked);
+      settings.updateSetting("reducedMotion", target.checked);
     }
   }
 
@@ -326,6 +308,33 @@
     syncGameplayControlsUI();
   }
 
+  function syncLevelSelectUI() {
+    if (!dom.levelSelectGrid) {
+      return;
+    }
+    const configuredLevels = levelManager.getAllLevels();
+    const slots = dom.levelSelectGrid.querySelectorAll(".level-slot");
+    slots.forEach((slot, idx) => {
+      const lvl = configuredLevels[idx];
+      if (!lvl) {
+        return;
+      }
+      slot.setAttribute("data-level-id", String(lvl.id));
+      const indexEl = slot.querySelector(".level-index");
+      const nameEl = slot.querySelector(".level-name");
+      const statusEl = slot.querySelector(".level-status");
+      if (indexEl) {
+        indexEl.textContent = String(lvl.id).padStart(2, "0");
+      }
+      if (nameEl) {
+        nameEl.textContent = lvl.name;
+      }
+      if (statusEl) {
+        statusEl.textContent = lvl.difficulty.name;
+      }
+    });
+  }
+
   function syncGameplayControlsUI() {
     const isPaused = gameState.currentState === GAME_STATES.PAUSED;
 
@@ -350,107 +359,61 @@
     if (dom.hudRhythm) {
       dom.hudRhythm.textContent = isPaused ? "PAUSED" : gameState.gameplay.rhythmStatus;
     }
+    if (dom.hudStagePill) {
+      dom.hudStagePill.textContent =
+        `${gameState.gameplay.levelCode} · ${gameState.gameplay.levelName.toUpperCase()}`;
+    }
   }
 
   /**
-   * Computes a node's resting coordinates along a rail segment, slightly above its top surface.
+   * Loads a configured level from LevelManager into gameplay, player, collision, scoring, and completion state.
    */
-  function computeNodePositionOnRail(rail, fraction, radius) {
-    const dx = rail.end.x - rail.start.x;
-    const dy = rail.end.y - rail.start.y;
-    const length = Math.hypot(dx, dy) || 1;
-    // Outward normal pointing upward in screen coordinates
-    let nx = dy / length;
-    let ny = -dx / length;
-    if (ny > 0) {
-      nx = -nx;
-      ny = -ny;
+  function loadLevel(levelId) {
+    const targetId = levelId != null ? Number(levelId) : playerState.currentLevelId || 1;
+    const validId = levelManager.setCurrentLevel(targetId) ? targetId : 1;
+    if (validId !== targetId) {
+      levelManager.setCurrentLevel(1);
     }
 
-    const px = rail.start.x + dx * fraction;
-    const py = rail.start.y + dy * fraction;
-    const clearance = rail.thickness * 0.5 + radius + 5;
+    const runtime = levelManager.buildLevelRuntimeData(validId);
 
-    return {
-      x: Math.round(px + nx * clearance),
-      y: Math.round(py + ny * clearance),
-    };
+    playerState.beginLevel(runtime.levelId);
+    collisionManager.reset();
+    scoringSystem.reset(runtime.config);
+    levelCompletion.reset(runtime.config);
+    levelCompletion.beginLevel();
+
+    collisionManager.updateSnapshot(runtime.rails, runtime.nodes, 0);
+
+    gameState.gameplay.level = runtime.levelId;
+    gameState.gameplay.levelCode = runtime.levelCode;
+    gameState.gameplay.levelLabel = runtime.levelCode;
+    gameState.gameplay.levelName = runtime.levelName;
+    gameState.gameplay.difficulty = runtime.difficulty;
+    gameState.gameplay.dampenerTiming = runtime.dampenerTiming;
+    gameState.gameplay.targetBalance = runtime.targetBalance;
+    gameState.gameplay.totalLoad = runtime.totalLoad;
+    gameState.gameplay.balance = runtime.targetBalance.targetPercent;
+    gameState.gameplay.moves = playerState.moves;
+    gameState.gameplay.score = scoringSystem.currentScore;
+    gameState.gameplay.rhythmStatus = runtime.dampenerTiming.enabled ? "ARMED" : "READY";
+    gameState.gameplay.stageTime = 0;
+    gameState.gameplay.rails = runtime.rails;
+    gameState.gameplay.nodes = runtime.nodes;
+
+    syncGameplayControlsUI();
+    return runtime;
   }
 
   /**
-   * Initializes/resets placeholder switchback rails, decorative nodes, and HUD state for gameplay.
+   * Initializes/resets rails, nodes, and architectural state for the active level.
    */
-  function initializeGameplay() {
-    const rails = [
-      {
-        id: "rail-1",
-        label: "R1",
-        start: { x: 255, y: 215 },
-        end: { x: 965, y: 270 },
-        thickness: 14,
-        color: PALETTE.railBody,
-        accentColor: PALETTE.teal,
-        barCount: 16,
-      },
-      {
-        id: "rail-2",
-        label: "R2",
-        start: { x: 1025, y: 345 },
-        end: { x: 285, y: 405 },
-        thickness: 14,
-        color: PALETTE.railBody,
-        accentColor: PALETTE.gold,
-        barCount: 17,
-      },
-      {
-        id: "rail-3",
-        label: "R3",
-        start: { x: 255, y: 485 },
-        end: { x: 995, y: 540 },
-        thickness: 14,
-        color: PALETTE.railBody,
-        accentColor: PALETTE.teal,
-        barCount: 16,
-      },
-    ];
-
-    const nodeSpecs = [
-      { id: "node-1", railIndex: 0, t: 0.24, charge: -1, radius: 15, phase: 0.0 },
-      { id: "node-2", railIndex: 0, t: 0.72, charge: 1, radius: 15, phase: 1.2 },
-      { id: "node-3", railIndex: 1, t: 0.28, charge: 1, radius: 16, phase: 2.1 },
-      { id: "node-4", railIndex: 1, t: 0.74, charge: -1, radius: 15, phase: 3.3 },
-      { id: "node-5", railIndex: 2, t: 0.30, charge: -1, radius: 15, phase: 4.4 },
-      { id: "node-6", railIndex: 2, t: 0.78, charge: 1, radius: 16, phase: 5.5 },
-    ];
-
-    const nodes = nodeSpecs.map((spec) => {
-      const rail = rails[spec.railIndex];
-      const pos = computeNodePositionOnRail(rail, spec.t, spec.radius);
-      return {
-        id: spec.id,
-        x: pos.x,
-        y: pos.y,
-        charge: spec.charge,
-        radius: spec.radius,
-        railId: rail.id,
-        phase: spec.phase,
-      };
-    });
-
-    gameState.gameplay.level = 1;
-    gameState.gameplay.levelLabel = "LEVEL 01";
-    gameState.gameplay.balance = 100;
-    gameState.gameplay.moves = 0;
-    gameState.gameplay.rhythmStatus = "READY";
-    gameState.gameplay.stageTime = 0;
-    gameState.gameplay.rails = rails;
-    gameState.gameplay.nodes = nodes;
-
-    syncGameplayControlsUI();
+  function initializeGameplay(levelId) {
+    return loadLevel(levelId);
   }
 
-  function startGameplay() {
-    initializeGameplay();
+  function startGameplay(levelId) {
+    initializeGameplay(levelId);
     setGameState(GAME_STATES.GAMEPLAY);
   }
 
@@ -469,7 +432,7 @@
   }
 
   function restartGameplay() {
-    initializeGameplay();
+    initializeGameplay(gameState.gameplay.level);
     setGameState(GAME_STATES.GAMEPLAY);
   }
 
@@ -477,7 +440,7 @@
    * Updates ambient background timers and active gameplay stage pulse (frozen when PAUSED).
    */
   function updateGame(deltaTime) {
-    const motionFactor = gameState.settings.reducedMotion ? 0.2 : 1.0;
+    const motionFactor = settings.reducedMotion ? 0.2 : 1.0;
 
     if (gameState.currentState !== GAME_STATES.PAUSED) {
       gameState.elapsedTime += deltaTime * motionFactor;
@@ -859,8 +822,17 @@
 
     nodes.forEach((node) => {
       const isPositive = node.charge > 0;
-      const primaryColor = isPositive ? PALETTE.gold : PALETTE.teal;
-      const softGlow = isPositive ? PALETTE.goldSoft : PALETTE.tealSoft;
+      const isNeutral = node.charge === 0;
+      const primaryColor = isPositive
+        ? PALETTE.gold
+        : isNeutral
+          ? PALETTE.neutral
+          : PALETTE.teal;
+      const softGlow = isPositive
+        ? PALETTE.goldSoft
+        : isNeutral
+          ? PALETTE.neutralSoft
+          : PALETTE.tealSoft;
       const pulse = 1 + Math.sin(stageTime * 2.1 + node.phase) * 0.08;
       const haloRadius = node.radius * 2.7 * pulse;
 
@@ -893,22 +865,31 @@
       ctx.arc(node.x, node.y, node.radius * 0.64, 0, Math.PI * 2);
       ctx.strokeStyle = isPositive
         ? "rgba(230, 194, 122, 0.35)"
-        : "rgba(45, 212, 191, 0.35)";
+        : isNeutral
+          ? "rgba(159, 179, 204, 0.35)"
+          : "rgba(45, 212, 191, 0.35)";
       ctx.lineWidth = 1;
       ctx.stroke();
 
-      // Polarity glyph (+ for gold, - for teal)
-      ctx.strokeStyle = primaryColor;
-      ctx.lineWidth = 2;
-      ctx.lineCap = "round";
-      ctx.beginPath();
-      ctx.moveTo(node.x - 4, node.y);
-      ctx.lineTo(node.x + 4, node.y);
-      if (isPositive) {
-        ctx.moveTo(node.x, node.y - 4);
-        ctx.lineTo(node.x, node.y + 4);
+      // Polarity glyph (+ for gold, - for teal, dot for neutral)
+      if (isNeutral) {
+        ctx.beginPath();
+        ctx.arc(node.x, node.y, 2.5, 0, Math.PI * 2);
+        ctx.fillStyle = primaryColor;
+        ctx.fill();
+      } else {
+        ctx.strokeStyle = primaryColor;
+        ctx.lineWidth = 2;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(node.x - 4, node.y);
+        ctx.lineTo(node.x + 4, node.y);
+        if (isPositive) {
+          ctx.moveTo(node.x, node.y - 4);
+          ctx.lineTo(node.x, node.y + 4);
+        }
+        ctx.stroke();
       }
-      ctx.stroke();
     });
 
     ctx.restore();
@@ -1098,7 +1079,7 @@
     }
 
     const rawDelta = (timestamp - gameState.lastFrameTime) / 1000;
-    const deltaTime = Math.min(Math.max(rawDelta, 0), 0.1);
+    const deltaTime = Math.min(Math.max(rawDelta, 0), Config.PHYSICS_CONFIG.maxDeltaSec);
     gameState.lastFrameTime = timestamp;
 
     updateGame(deltaTime);
@@ -1123,6 +1104,7 @@
 
     bindEvents();
     resizeCanvas();
+    syncLevelSelectUI();
     initializeGameplay();
 
     // Ensure initial screen visibility matches MENU state cleanly
@@ -1149,10 +1131,18 @@
   global.MarimbaGame = {
     GAME_STATES,
     SCREENS: GAME_STATES,
+    config: Config.GAME_CONFIG,
+    levelManager,
+    playerState,
+    collisionManager,
+    scoringSystem,
+    levelCompletion,
+    settings,
     gameState,
     initializeGame,
     init: initializeGame,
     initializeGameplay,
+    loadLevel,
     updateGame,
     update: updateGame,
     drawGame,

@@ -115,14 +115,14 @@
           </div>
 
           <footer class="gameplay-instructions" aria-label="Stage Instructions">
-            <span class="instruction-pill">SWITCHBACK RAILS &middot; STAGE 01 PREVIEW</span>
+            <span id="hud-stage-pill" class="instruction-pill">SWITCHBACK RAILS &middot; LEVEL 01</span>
             <span class="instruction-text">
               Balance harmonic loads across tilted marimba rails &bull; Keep identical charges separated &bull; Time shifts around off-beat dampeners
             </span>
           </footer>
         </section>
 
-        <!-- Level Select Placeholder Screen -->
+        <!-- Level Select Screen -->
         <section id="screen-level-select" class="screen screen-panel" aria-labelledby="levels-heading" hidden>
           <div class="panel-topbar">
             <button type="button" class="btn-ghost" data-action="navigate" data-screen="MENU">
@@ -135,37 +135,37 @@
           </div>
 
           <div class="glass-card glass-card--wide">
-            <span class="card-kicker">LEVEL SELECT PLACEHOLDER</span>
+            <span class="card-kicker">LEVEL DIRECTORY</span>
             <h2 id="levels-heading" class="card-title">Acoustic Chambers</h2>
             <p class="card-copy">
-              Five percussion amphitheaters are planned for the next development phase.
+              Five configured percussion amphitheaters from Beginner Balance to the Grand Amphitheater.
             </p>
 
-            <div class="level-grid" role="list" aria-label="Planned levels">
-              <div class="level-slot" role="listitem">
+            <div id="level-select-grid" class="level-grid" role="list" aria-label="Configured levels">
+              <div class="level-slot" role="listitem" data-level-id="1">
                 <span class="level-index">01</span>
-                <span class="level-name">Cedar Overture</span>
-                <span class="level-status">Phase 2</span>
+                <span class="level-name">Beginner Balance</span>
+                <span class="level-status">Beginner</span>
               </div>
-              <div class="level-slot" role="listitem">
+              <div class="level-slot" role="listitem" data-level-id="2">
                 <span class="level-index">02</span>
-                <span class="level-name">Resonator Arch</span>
-                <span class="level-status">Phase 2</span>
+                <span class="level-name">Steep Switchbacks</span>
+                <span class="level-status">Easy</span>
               </div>
-              <div class="level-slot" role="listitem">
+              <div class="level-slot" role="listitem" data-level-id="3">
                 <span class="level-index">03</span>
-                <span class="level-name">Syncopated Tier</span>
-                <span class="level-status">Phase 2</span>
+                <span class="level-name">Charged Node Challenge</span>
+                <span class="level-status">Intermediate</span>
               </div>
-              <div class="level-slot" role="listitem">
+              <div class="level-slot" role="listitem" data-level-id="4">
                 <span class="level-index">04</span>
-                <span class="level-name">Harmonic Switchback</span>
-                <span class="level-status">Phase 2</span>
+                <span class="level-name">Acoustic Timing</span>
+                <span class="level-status">Hard</span>
               </div>
-              <div class="level-slot" role="listitem">
+              <div class="level-slot" role="listitem" data-level-id="5">
                 <span class="level-index">05</span>
                 <span class="level-name">Grand Amphitheater</span>
-                <span class="level-status">Phase 2</span>
+                <span class="level-status">Master</span>
               </div>
             </div>
 
@@ -280,6 +280,10 @@
     </main>
   </div>
 
+  <script defer src="js/config.js"></script>
+  <script defer src="js/entities.js"></script>
+  <script defer src="js/levels.js"></script>
+  <script defer src="js/state.js"></script>
   <script defer src="js/game.js"></script>
   <script defer src="js/main.js"></script>
 </body>
