@@ -7,8 +7,9 @@
   const Levels = global.MarimbaLevels;
   const State = global.MarimbaState;
   const Environment = global.MarimbaEnvironment;
+  const Inclinometer = global.MarimbaInclinometer;
 
-  if (!Config || !Rails || !Entities || !Levels || !State || !Environment) {
+  if (!Config || !Rails || !Entities || !Levels || !State || !Environment || !Inclinometer) {
     console.error("Marimba Inclinometer: Required architecture modules failed to load.");
     return;
   }
@@ -27,9 +28,10 @@
   const levelCompletion = State.createLevelCompletionState();
   const settings = State.createGameSettings();
   const backgroundState = Environment.createBackgroundState();
+  const inclinometer = Inclinometer.createInclinometer();
 
   /**
-   * Central game state coordinating Phase 3/4 modular architecture and rendering scene.
+   * Central game state coordinating Phase 3/4/5/6 modular architecture and rendering scene.
    */
   const gameState = {
     currentState: GAME_STATES.MENU,
@@ -51,6 +53,7 @@
     scoring: scoringSystem,
     levelCompletion,
     background: backgroundState,
+    inclinometer,
     ambient: {
       inclinometerAngle: 0,
       pulseRings: backgroundState.pulseRings,
@@ -69,6 +72,7 @@
       balance: 100,
       moves: 0,
       score: 0,
+      pitchAngleDeg: 0,
       rhythmStatus: "READY",
       stageTime: 0,
       rails: [],
@@ -181,6 +185,9 @@
 
     global.addEventListener("resize", resizeCanvas);
     global.addEventListener("keydown", handleKeyDown);
+    global.addEventListener("keyup", handleKeyUp);
+    global.addEventListener("mousemove", handleCanvasPointerMove);
+    global.addEventListener("mouseup", handleCanvasPointerUp);
 
     if (dom.uiOverlay) {
       dom.uiOverlay.addEventListener("click", handleOverlayClick);
@@ -189,26 +196,103 @@
     }
 
     if (dom.canvas) {
-      dom.canvas.addEventListener("mousemove", handleCanvasPointerMove);
+      dom.canvas.addEventListener("mousedown", handleCanvasPointerDown);
       dom.canvas.addEventListener("mouseleave", handleCanvasPointerLeave);
+      dom.canvas.addEventListener("wheel", handleCanvasWheel, { passive: false });
     }
   }
 
-  function handleCanvasPointerMove(event) {
+  function toLogicalCanvasPoint(event) {
     if (!dom.canvas) {
-      return;
+      return null;
     }
     const rect = dom.canvas.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) {
+      return null;
+    }
+    return {
+      x: ((event.clientX - rect.left) / rect.width) * LOGICAL_WIDTH,
+      y: ((event.clientY - rect.top) / rect.height) * LOGICAL_HEIGHT,
+    };
+  }
+
+  function syncCanvasCursor() {
+    if (!dom.canvas) {
       return;
     }
-    gameState.pointer.x = ((event.clientX - rect.left) / rect.width) * LOGICAL_WIDTH;
-    gameState.pointer.y = ((event.clientY - rect.top) / rect.height) * LOGICAL_HEIGHT;
+    if (gameState.currentState !== GAME_STATES.GAMEPLAY) {
+      dom.canvas.style.cursor = "default";
+      return;
+    }
+    if (inclinometer.isDragging) {
+      dom.canvas.style.cursor = "grabbing";
+    } else if (inclinometer.isHovered) {
+      dom.canvas.style.cursor = "grab";
+    } else {
+      dom.canvas.style.cursor = "default";
+    }
+  }
+
+  function handleCanvasPointerDown(event) {
+    if (event.button !== 0 || gameState.currentState !== GAME_STATES.GAMEPLAY) {
+      return;
+    }
+    const pt = toLogicalCanvasPoint(event);
+    if (!pt) {
+      return;
+    }
+    gameState.pointer.x = pt.x;
+    gameState.pointer.y = pt.y;
     gameState.pointer.isInside = true;
+
+    handleInclinometerInput({ type: "pointerdown", x: pt.x, y: pt.y });
+    syncCanvasCursor();
+  }
+
+  function handleCanvasPointerMove(event) {
+    const pt = toLogicalCanvasPoint(event);
+    if (!pt) {
+      return;
+    }
+    const inBounds =
+      pt.x >= 0 && pt.x <= LOGICAL_WIDTH && pt.y >= 0 && pt.y <= LOGICAL_HEIGHT;
+
+    if (inBounds || inclinometer.isDragging) {
+      gameState.pointer.x = pt.x;
+      gameState.pointer.y = pt.y;
+      gameState.pointer.isInside = inBounds;
+    }
+
+    if (gameState.currentState === GAME_STATES.GAMEPLAY) {
+      handleInclinometerInput({ type: "pointermove", x: pt.x, y: pt.y });
+    }
+    syncCanvasCursor();
+  }
+
+  function handleCanvasPointerUp() {
+    handleInclinometerInput({ type: "pointerup" });
+    syncCanvasCursor();
   }
 
   function handleCanvasPointerLeave() {
     gameState.pointer.isInside = false;
+    if (!inclinometer.isDragging) {
+      handleInclinometerInput({ type: "pointerleave" });
+    }
+    syncCanvasCursor();
+  }
+
+  function handleCanvasWheel(event) {
+    if (gameState.currentState !== GAME_STATES.GAMEPLAY) {
+      return;
+    }
+    const handled = handleInclinometerInput({
+      type: "wheel",
+      deltaY: event.deltaY,
+    });
+    if (handled) {
+      event.preventDefault();
+    }
   }
 
   function handleOverlayClick(event) {
@@ -270,6 +354,17 @@
       return;
     }
 
+    if (state === GAME_STATES.GAMEPLAY) {
+      const handled = handleInclinometerInput({
+        type: "keydown",
+        key: event.key,
+        repeat: event.repeat,
+      });
+      if (handled && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
+        event.preventDefault();
+      }
+    }
+
     if (state === GAME_STATES.GAMEPLAY || state === GAME_STATES.PAUSED) {
       if (event.key === "p" || event.key === "P") {
         togglePause();
@@ -277,6 +372,13 @@
         restartGameplay();
       }
     }
+  }
+
+  function handleKeyUp(event) {
+    handleInclinometerInput({
+      type: "keyup",
+      key: event.key,
+    });
   }
 
   /**
@@ -309,7 +411,15 @@
       }
     }
 
+    if (nextState !== GAME_STATES.GAMEPLAY) {
+      inclinometer.heldKeys.left = false;
+      inclinometer.heldKeys.right = false;
+      inclinometer.isDragging = false;
+      inclinometer.isHovered = false;
+    }
+
     syncGameplayControlsUI();
+    syncCanvasCursor();
   }
 
   function syncLevelSelectUI() {
@@ -405,7 +515,9 @@
     gameState.gameplay.rails = runtime.rails;
     gameState.gameplay.nodes = runtime.nodes;
 
+    resetInclinometer();
     syncGameplayControlsUI();
+    syncCanvasCursor();
     return runtime;
   }
 
@@ -441,6 +553,68 @@
   }
 
   /**
+   * Synchronizes switchback rail inclinations and static node placements to the inclinometer angle.
+   */
+  function syncSceneToInclinometer() {
+    const rails = gameState.gameplay.rails;
+    const nodes = gameState.gameplay.nodes;
+    const railTiltDelta =
+      inclinometer.currentAngleRad * Config.INCLINOMETER_CONFIG.railTiltScale;
+
+    const railById = {};
+    rails.forEach((rail) => {
+      Rails.applyRailInclination(rail, railTiltDelta);
+      railById[rail.id] = rail;
+    });
+
+    nodes.forEach((node) => {
+      const rail = railById[node.railId];
+      if (!rail) {
+        return;
+      }
+      const pos = Entities.computeNodePositionOnRail(rail, node.t, node.radius);
+      node.x = pos.x;
+      node.y = pos.y;
+    });
+
+    gameState.gameplay.pitchAngleDeg = inclinometer.currentAngleDeg;
+  }
+
+  function handleInclinometerInput(inputEvent) {
+    if (!inputEvent || typeof inputEvent !== "object") {
+      return false;
+    }
+
+    const isReleaseEvent =
+      inputEvent.type === "keyup" ||
+      inputEvent.type === "pointerup" ||
+      inputEvent.type === "pointerleave";
+
+    if (!isReleaseEvent && gameState.currentState !== GAME_STATES.GAMEPLAY) {
+      return false;
+    }
+
+    return Inclinometer.handleInclinometerInput(inclinometer, inputEvent);
+  }
+
+  function updateInclinometer(deltaTime) {
+    Inclinometer.updateInclinometer(inclinometer, deltaTime, settings);
+    syncSceneToInclinometer();
+    return inclinometer.currentAngleRad;
+  }
+
+  function drawInclinometer(ctx) {
+    Inclinometer.drawInclinometer(ctx, inclinometer, {
+      showGuides: settings.showGuides,
+    });
+  }
+
+  function resetInclinometer() {
+    Inclinometer.resetInclinometer(inclinometer);
+    syncSceneToInclinometer();
+  }
+
+  /**
    * Advances Phase 4 amphitheater background animations (particles, lighting, pulses).
    */
   function updateBackground(deltaTime) {
@@ -450,7 +624,7 @@
   }
 
   /**
-   * Updates ambient background timers and active gameplay stage pulse (frozen when PAUSED).
+   * Updates ambient background timers, inclinometer smoothing, and active gameplay stage pulse (frozen when PAUSED).
    */
   function updateGame(deltaTime) {
     const motionFactor = settings.reducedMotion ? 0.2 : 1.0;
@@ -461,6 +635,7 @@
 
     if (gameState.currentState === GAME_STATES.GAMEPLAY) {
       gameState.gameplay.stageTime += deltaTime * motionFactor;
+      updateInclinometer(deltaTime);
     }
   }
 
@@ -482,6 +657,7 @@
     if (inGameplayScene) {
       drawRails(ctx);
       drawNodes(ctx);
+      drawInclinometer(ctx);
       drawHUD(ctx);
     } else {
       drawMenuAmbientScene(ctx);
@@ -694,14 +870,6 @@
       ctx.stroke();
     });
 
-    // Subtle central stage inclinometer pitch readout on the canvas floor
-    const pitchAngleDeg = (gameState.ambient.inclinometerAngle * (180 / Math.PI)).toFixed(1);
-    ctx.font = "500 11px 'JetBrains Mono', Consolas, monospace";
-    ctx.fillStyle = "rgba(155, 176, 202, 0.55)";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(`INCLINOMETER REF ${pitchAngleDeg}°`, LOGICAL_WIDTH * 0.5, LOGICAL_HEIGHT - 96);
-
     // Dim the gameplay canvas slightly when PAUSED so the pause dialog stands out cleanly
     if (gameState.currentState === GAME_STATES.PAUSED) {
       ctx.fillStyle = "rgba(5, 10, 20, 0.52)";
@@ -910,6 +1078,8 @@
     settings,
     environment: Environment,
     rails: Rails,
+    Inclinometer,
+    inclinometer,
     backgroundState,
     gameState,
     initializeGame,
@@ -922,6 +1092,7 @@
     updateGame,
     update: updateGame,
     updateBackground,
+    updateInclinometer,
     drawGame,
     draw: drawGame,
     drawBackground,
@@ -933,7 +1104,10 @@
     drawRail,
     drawRailConnections,
     drawNodes,
+    drawInclinometer,
     drawHUD,
+    handleInclinometerInput,
+    resetInclinometer,
     resizeCanvas,
     setGameState,
     setScreen: setGameState,

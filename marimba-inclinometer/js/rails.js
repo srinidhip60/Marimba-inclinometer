@@ -565,12 +565,41 @@
     return { valid: true, reason: null, count: rails.length };
   }
 
+  /**
+   * Rotates a rail around its center pivot by angleDeltaRad relative to baseStart/baseEnd,
+   * clamping within [rail.minTilt, rail.maxTilt].
+   */
+  function applyRailInclination(rail, angleDeltaRad) {
+    if (!rail || !rail.baseStart || !rail.baseEnd || !rail.pivot) {
+      return 0;
+    }
+    const targetTilt = rail.baseTilt + (Number(angleDeltaRad) || 0);
+    const clampedTilt = Math.max(rail.minTilt, Math.min(rail.maxTilt, targetTilt));
+    const delta = clampedTilt - rail.baseTilt;
+    const cos = Math.cos(delta);
+    const sin = Math.sin(delta);
+
+    const sx = rail.baseStart.x - rail.pivot.x;
+    const sy = rail.baseStart.y - rail.pivot.y;
+    const ex = rail.baseEnd.x - rail.pivot.x;
+    const ey = rail.baseEnd.y - rail.pivot.y;
+
+    rail.start.x = rail.pivot.x + sx * cos - sy * sin;
+    rail.start.y = rail.pivot.y + sx * sin + sy * cos;
+    rail.end.x = rail.pivot.x + ex * cos - ey * sin;
+    rail.end.y = rail.pivot.y + ex * sin + ey * cos;
+    rail.angle = getRailAngle(rail);
+    rail.currentTilt = clampedTilt;
+    return delta;
+  }
+
   return {
     createRail,
     drawRail,
     drawRailConnections,
     getRailPosition,
     getRailAngle,
+    applyRailInclination,
     validateRailNetwork,
   };
 });

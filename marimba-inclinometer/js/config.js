@@ -139,9 +139,24 @@
     ]),
   });
 
+  const INCLINOMETER_CONFIG = Object.freeze({
+    minAngleDeg: -15,
+    maxAngleDeg: 15,
+    stepDeg: 1.5,
+    keySpeedDegPerSec: 32,
+    wheelStepDeg: 1.5,
+    smoothingRate: 14,
+    gaugeSweepDeg: 54,
+    railTiltScale: 0.45,
+    pivotX: LOGICAL_WIDTH * 0.5,
+    pivotY: 632,
+    dialRadius: 50,
+    hitRadius: 112,
+  });
+
   const GAME_CONFIG = Object.freeze({
     title: "MARIMBA INCLINOMETER",
-    phase: 4,
+    phase: 6,
     totalLevels: 5,
     stage: Object.freeze({
       logicalWidth: LOGICAL_WIDTH,
@@ -158,6 +173,7 @@
     physics: PHYSICS_CONFIG,
     ambientScene: AMBIENT_SCENE,
     environment: ENVIRONMENT_CONFIG,
+    inclinometer: INCLINOMETER_CONFIG,
   });
 
   return {
@@ -174,6 +190,7 @@
     PHYSICS_CONFIG,
     AMBIENT_SCENE,
     ENVIRONMENT_CONFIG,
+    INCLINOMETER_CONFIG,
     GAME_CONFIG,
   };
 });
