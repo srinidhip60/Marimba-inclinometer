@@ -117,6 +117,210 @@ body {
   pointer-events: auto;
 }
 
+/* Gameplay Screen Layout */
+.screen-gameplay {
+  justify-content: space-between;
+  padding: clamp(10px, 1.8%, 22px);
+}
+
+.screen-gameplay.is-active {
+  pointer-events: none;
+}
+
+.gameplay-hud {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background: rgba(8, 15, 29, 0.78);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 10px 28px rgba(2, 6, 15, 0.45);
+  pointer-events: auto;
+}
+
+.hud-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.hud-brand-title {
+  font-size: clamp(0.68rem, 0.95vw, 0.78rem);
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.hud-level {
+  font-family: var(--font-mono);
+  font-size: clamp(0.66rem, 0.9vw, 0.74rem);
+  letter-spacing: 0.14em;
+  color: var(--accent-gold);
+  white-space: nowrap;
+}
+
+.hud-metrics {
+  display: inline-flex;
+  align-items: center;
+  gap: clamp(12px, 1.8vw, 22px);
+}
+
+.hud-stat {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  font-family: var(--font-mono);
+  white-space: nowrap;
+}
+
+.hud-stat-label {
+  font-size: 0.64rem;
+  letter-spacing: 0.14em;
+  color: var(--text-muted);
+}
+
+.hud-stat-value {
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  color: var(--text-primary);
+}
+
+.hud-stat-value--teal {
+  color: var(--accent-teal);
+}
+
+.hud-stat-value--gold {
+  color: var(--accent-gold);
+}
+
+.hud-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-hud {
+  padding: 6px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: rgba(14, 25, 47, 0.82);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.14em;
+  cursor: pointer;
+  transition:
+    border-color var(--transition-fast),
+    background-color var(--transition-fast),
+    color var(--transition-fast),
+    transform var(--transition-fast);
+}
+
+.btn-hud:hover {
+  border-color: var(--border-teal);
+  background: rgba(20, 36, 66, 0.94);
+  transform: translateY(-1px);
+}
+
+.btn-hud:active {
+  transform: translateY(0);
+}
+
+.btn-hud:focus-visible {
+  outline: 2px solid var(--accent-teal);
+  outline-offset: 2px;
+}
+
+.btn-hud.is-paused {
+  border-color: var(--border-gold);
+  color: var(--accent-gold);
+  background: rgba(34, 28, 22, 0.72);
+}
+
+.btn-hud--muted {
+  color: var(--text-secondary);
+}
+
+.btn-hud--muted:hover {
+  border-color: var(--border-gold);
+  color: var(--text-primary);
+}
+
+.gameplay-stage-spacer {
+  position: relative;
+  flex: 1;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.pause-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto;
+}
+
+.pause-overlay[hidden] {
+  display: none;
+}
+
+.glass-card--pause {
+  max-width: 360px;
+  gap: 12px;
+}
+
+.pause-actions {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.gameplay-instructions {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 7px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background: rgba(8, 15, 29, 0.72);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  pointer-events: auto;
+}
+
+.instruction-pill {
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  letter-spacing: 0.16em;
+  color: var(--accent-teal);
+  white-space: nowrap;
+}
+
+.instruction-text {
+  font-size: 0.74rem;
+  letter-spacing: 0.02em;
+  color: var(--text-secondary);
+  text-align: right;
+}
+
 /* Main Menu */
 .menu-container {
   width: 100%;
@@ -561,6 +765,21 @@ body {
   font-family: var(--font-mono);
   font-size: 0.74rem;
   color: var(--accent-gold);
+}
+
+@media (max-width: 860px) {
+  .gameplay-hud {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+
+  .instruction-text {
+    display: none;
+  }
+
+  .gameplay-instructions {
+    justify-content: center;
+  }
 }
 
 @media (max-width: 720px) {

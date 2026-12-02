@@ -50,46 +50,76 @@
           </div>
         </section>
 
-        <!-- Gameplay Placeholder Screen -->
-        <section id="screen-gameplay" class="screen screen-panel" aria-labelledby="gameplay-heading" hidden>
-          <div class="panel-topbar">
-            <button type="button" class="btn-ghost" data-action="navigate" data-screen="MENU">
-              &larr; MENU
-            </button>
-            <div class="hud-readout">
-              <span class="hud-tag">STAGE PREVIEW</span>
-              <span class="hud-divider" aria-hidden="true">|</span>
-              <span class="hud-metric">PITCH 0.0&deg;</span>
+        <!-- Gameplay Screen -->
+        <section id="screen-gameplay" class="screen screen-gameplay" aria-labelledby="hud-title" hidden>
+          <header class="gameplay-hud" aria-label="Gameplay HUD">
+            <div class="hud-brand">
+              <span class="eyebrow-dot" aria-hidden="true"></span>
+              <span id="hud-title" class="hud-brand-title">MARIMBA INCLINOMETER</span>
+              <span class="hud-divider" aria-hidden="true">/</span>
+              <span id="hud-level" class="hud-level">LEVEL 01</span>
             </div>
-            <button type="button" class="btn-ghost" data-action="navigate" data-screen="LEVEL_SELECT">
-              LEVELS
-            </button>
-          </div>
 
-          <div class="glass-card glass-card--compact">
-            <span class="card-kicker">GAMEPLAY PLACEHOLDER</span>
-            <h2 id="gameplay-heading" class="card-title">Amphitheater Stage Ready</h2>
-            <p class="card-copy">
-              The rendering stage, game loop, and responsive canvas are initialized.
-              Interactive rail tilting, charge balancing, and dampener timing will be added in Phase 2.
-            </p>
-            <div class="placeholder-stats">
-              <div class="stat-pill">
-                <span class="stat-label">CANVAS ENGINE</span>
-                <span class="stat-value">ACTIVE</span>
+            <div class="hud-metrics" aria-label="Stage Telemetry">
+              <div class="hud-stat">
+                <span class="hud-stat-label">BALANCE</span>
+                <span id="hud-balance" class="hud-stat-value hud-stat-value--teal">100%</span>
               </div>
-              <div class="stat-pill">
-                <span class="stat-label">MODE</span>
-                <span class="stat-value">FOUNDATION</span>
+              <div class="hud-stat">
+                <span class="hud-stat-label">MOVES</span>
+                <span id="hud-moves" class="hud-stat-value">0</span>
+              </div>
+              <div class="hud-stat">
+                <span class="hud-stat-label">RHYTHM</span>
+                <span id="hud-rhythm" class="hud-stat-value hud-stat-value--gold">READY</span>
               </div>
             </div>
-            <div class="card-actions">
-              <button type="button" class="btn btn-small" data-action="navigate" data-screen="MENU">
-                <span class="btn-label">RETURN TO MENU</span>
-                <span class="btn-accent" aria-hidden="true"></span>
+
+            <div class="hud-controls" role="group" aria-label="Gameplay Controls">
+              <button type="button" id="btn-pause" class="btn-hud" data-action="toggle-pause">
+                PAUSE
+              </button>
+              <button type="button" id="btn-restart" class="btn-hud" data-action="restart-gameplay">
+                RESTART
+              </button>
+              <button type="button" id="btn-gameplay-menu" class="btn-hud btn-hud--muted" data-action="navigate" data-screen="MENU">
+                MENU
               </button>
             </div>
+          </header>
+
+          <div class="gameplay-stage-spacer">
+            <div id="pause-overlay" class="pause-overlay" hidden>
+              <div class="glass-card glass-card--pause" role="dialog" aria-modal="false" aria-labelledby="pause-heading">
+                <span class="card-kicker">AMPHITHEATER SUSPENDED</span>
+                <h2 id="pause-heading" class="card-title">PAUSED</h2>
+                <p class="card-copy">
+                  Switchback rails and harmonic nodes are held in place.
+                </p>
+                <div class="pause-actions">
+                  <button type="button" class="btn btn-primary btn-small" data-action="resume-gameplay">
+                    <span class="btn-label">RESUME</span>
+                    <span class="btn-accent" aria-hidden="true"></span>
+                  </button>
+                  <button type="button" class="btn btn-small" data-action="restart-gameplay">
+                    <span class="btn-label">RESTART</span>
+                    <span class="btn-accent" aria-hidden="true"></span>
+                  </button>
+                  <button type="button" class="btn btn-small" data-action="navigate" data-screen="MENU">
+                    <span class="btn-label">MAIN MENU</span>
+                    <span class="btn-accent" aria-hidden="true"></span>
+                  </button>
+                </div>
+              </div>
+            </div>
           </div>
+
+          <footer class="gameplay-instructions" aria-label="Stage Instructions">
+            <span class="instruction-pill">SWITCHBACK RAILS &middot; STAGE 01 PREVIEW</span>
+            <span class="instruction-text">
+              Balance harmonic loads across tilted marimba rails &bull; Keep identical charges separated &bull; Time shifts around off-beat dampeners
+            </span>
+          </footer>
         </section>
 
         <!-- Level Select Placeholder Screen -->
