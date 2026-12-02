@@ -156,9 +156,41 @@
     hitRadius: 112,
   });
 
+  const CHARGE_TYPES = Object.freeze({
+    POSITIVE: Object.freeze({
+      key: "positive",
+      label: "POSITIVE",
+      shortLabel: "+",
+      sign: 1,
+      tone: "teal",
+      color: PALETTE.teal,
+      softColor: PALETTE.tealSoft,
+      glowRgb: "45, 212, 191",
+    }),
+    NEGATIVE: Object.freeze({
+      key: "negative",
+      label: "NEGATIVE",
+      shortLabel: "-",
+      sign: -1,
+      tone: "gold",
+      color: PALETTE.gold,
+      softColor: PALETTE.goldSoft,
+      glowRgb: "230, 194, 122",
+    }),
+  });
+
+  const NODE_MOVEMENT_STATES = Object.freeze({
+    IDLE: "idle",
+    DRAGGING: "dragging",
+    MOVING: "moving",
+    SETTLING: "settling",
+    BLOCKED: "blocked",
+    LOCKED: "locked",
+  });
+
   const GAME_CONFIG = Object.freeze({
     title: "MARIMBA INCLINOMETER",
-    phase: 7,
+    phase: 8,
     totalLevels: 5,
     stage: Object.freeze({
       logicalWidth: LOGICAL_WIDTH,
@@ -169,6 +201,8 @@
     completionStatuses: COMPLETION_STATUSES,
     screenElementIds: SCREEN_ELEMENT_IDS,
     palette: PALETTE,
+    chargeTypes: CHARGE_TYPES,
+    nodeMovementStates: NODE_MOVEMENT_STATES,
     difficultyTiers: DIFFICULTY_TIERS,
     defaultSettings: DEFAULT_SETTINGS,
     scoring: SCORING_CONFIG,
@@ -186,6 +220,8 @@
     COMPLETION_STATUSES,
     SCREEN_ELEMENT_IDS,
     PALETTE,
+    CHARGE_TYPES,
+    NODE_MOVEMENT_STATES,
     DIFFICULTY_TIERS,
     DEFAULT_SETTINGS,
     SCORING_CONFIG,

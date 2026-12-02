@@ -181,6 +181,12 @@
       stabilityStatus: "STABLE",
       isOverloaded: false,
       netTorque: 0,
+      hasChargeConflict: false,
+      conflictHighlightTimer: 0,
+      conflictChargeType: null,
+      conflictWarning: "",
+      dropState: null,
+      chargeSummary: { positive: 0, negative: 0 },
     };
   }
 
@@ -363,40 +369,58 @@
     ctx.fillStyle = PALETTE.railShadow;
     ctx.fill();
 
-    // 3. Outer distinct rail boundary aura (shifts to amber/coral on caution/overload)
+    // 3. Outer distinct rail boundary aura (shifts to coral on conflict/overload, or teal/gold on valid drop target)
+    const hasConflict = Boolean(
+      rail.hasChargeConflict || rail.conflictHighlightTimer > 0 || rail.dropState === "invalid"
+    );
+    const isValidDrop = !hasConflict && rail.dropState === "valid";
     const isOverloaded = Boolean(rail.isOverloaded || rail.stabilityStatus === "OVERLOADED");
-    const isCaution = !isOverloaded && rail.stabilityStatus === "CAUTION";
-    const auraPulse = isOverloaded ? 0.38 + 0.24 * Math.sin(time * 7) : 0.24;
-    const auraStroke = isOverloaded
+    const isAlert = hasConflict || isOverloaded;
+    const isCaution = !isAlert && rail.stabilityStatus === "CAUTION";
+    const auraPulse = isAlert ? 0.42 + 0.28 * Math.sin(time * 8) : isValidDrop ? 0.52 + 0.2 * Math.sin(time * 6) : 0.24;
+    const auraStroke = isAlert
       ? `rgba(248, 113, 113, ${auraPulse.toFixed(3)})`
-      : isCaution
-        ? "rgba(230, 194, 122, 0.42)"
-        : isGoldAccent
-          ? "rgba(230, 194, 122, 0.24)"
-          : "rgba(45, 212, 191, 0.24)";
+      : isValidDrop
+        ? `rgba(45, 212, 191, ${auraPulse.toFixed(3)})`
+        : isCaution
+          ? "rgba(230, 194, 122, 0.42)"
+          : isGoldAccent
+            ? "rgba(230, 194, 122, 0.24)"
+            : "rgba(45, 212, 191, 0.24)";
 
     drawRoundedRectPath(ctx, -halfLen - 2, -halfThick - 2, length + 4, rail.thickness + 4, halfThick + 2);
     ctx.strokeStyle = auraStroke;
-    ctx.lineWidth = isOverloaded ? 2.4 : 1.25;
+    ctx.lineWidth = isAlert ? 2.6 : isValidDrop ? 2.2 : 1.25;
     ctx.stroke();
+
+    if (hasConflict) {
+      drawRoundedRectPath(ctx, -halfLen - 7, -halfThick - 7, length + 14, rail.thickness + 14, halfThick + 7);
+      ctx.strokeStyle = `rgba(248, 113, 113, ${(0.36 + 0.24 * Math.sin(time * 9)).toFixed(3)})`;
+      ctx.lineWidth = 1.4;
+      ctx.setLineDash([7, 5]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
 
     // 4. Main rounded marimba rail chassis
     const bodyGrad = ctx.createLinearGradient(0, -halfThick, 0, halfThick);
-    bodyGrad.addColorStop(0, isOverloaded ? "#3b1828" : "#1c3054");
-    bodyGrad.addColorStop(0.55, isOverloaded ? "#291220" : rail.color || PALETTE.railBody);
+    bodyGrad.addColorStop(0, isAlert ? "#3b1828" : isValidDrop ? "#1b3e4f" : "#1c3054");
+    bodyGrad.addColorStop(0.55, isAlert ? "#291220" : rail.color || PALETTE.railBody);
     bodyGrad.addColorStop(1, "#0d182d");
 
     drawRoundedRectPath(ctx, -halfLen, -halfThick, length, rail.thickness, halfThick);
     ctx.fillStyle = bodyGrad;
     ctx.fill();
-    ctx.strokeStyle = isOverloaded
-      ? "rgba(248, 113, 113, 0.85)"
-      : isCaution
-        ? "rgba(230, 194, 122, 0.72)"
-        : isGoldAccent
-          ? "rgba(230, 194, 122, 0.56)"
-          : "rgba(45, 212, 191, 0.56)";
-    ctx.lineWidth = isOverloaded ? 1.8 : 1.5;
+    ctx.strokeStyle = isAlert
+      ? "rgba(248, 113, 113, 0.88)"
+      : isValidDrop
+        ? "rgba(45, 212, 191, 0.88)"
+        : isCaution
+          ? "rgba(230, 194, 122, 0.72)"
+          : isGoldAccent
+            ? "rgba(230, 194, 122, 0.56)"
+            : "rgba(45, 212, 191, 0.56)";
+    ctx.lineWidth = isAlert || isValidDrop ? 1.9 : 1.5;
     ctx.stroke();
 
     // 5. Crisp top edge highlight
@@ -521,30 +545,58 @@
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
 
-    // Start label pill
+    // Start label pill + charge occupancy pips
     const badgeX = rail.start.x - dirSign * 26;
     const badgeY = rail.start.y;
-    ctx.fillStyle = "rgba(8, 16, 32, 0.85)";
+    ctx.fillStyle = hasConflict ? "rgba(42, 12, 22, 0.9)" : "rgba(8, 16, 32, 0.85)";
     drawRoundedRectPath(ctx, badgeX - 14, badgeY - 9, 28, 18, 5);
     ctx.fill();
-    ctx.strokeStyle = isOverloaded
-      ? "rgba(248, 113, 113, 0.72)"
-      : "rgba(45, 212, 191, 0.45)";
+    ctx.strokeStyle = isAlert
+      ? "rgba(248, 113, 113, 0.82)"
+      : isValidDrop
+        ? "rgba(45, 212, 191, 0.82)"
+        : "rgba(45, 212, 191, 0.45)";
     ctx.lineWidth = 1;
     ctx.stroke();
-    ctx.fillStyle = isOverloaded ? PALETTE.danger : PALETTE.teal;
+    ctx.fillStyle = isAlert ? PALETTE.danger : PALETTE.teal;
     ctx.fillText(rail.label, badgeX, badgeY + 0.5);
+
+    if (rail.chargeSummary) {
+      const posCount = Number(rail.chargeSummary.positive) || 0;
+      const negCount = Number(rail.chargeSummary.negative) || 0;
+      const pipY = badgeY + 14;
+      const totalPips = posCount + negCount;
+      if (totalPips > 0) {
+        const startPipX = badgeX - ((totalPips - 1) * 7) * 0.5;
+        let pipIdx = 0;
+        for (let p = 0; p < posCount; p += 1) {
+          ctx.beginPath();
+          ctx.arc(startPipX + pipIdx * 7, pipY, 2.4, 0, Math.PI * 2);
+          ctx.fillStyle = posCount > 1 ? PALETTE.danger : PALETTE.teal;
+          ctx.fill();
+          pipIdx += 1;
+        }
+        for (let n = 0; n < negCount; n += 1) {
+          ctx.beginPath();
+          ctx.arc(startPipX + pipIdx * 7, pipY, 2.4, 0, Math.PI * 2);
+          ctx.fillStyle = negCount > 1 ? PALETTE.danger : PALETTE.gold;
+          ctx.fill();
+          pipIdx += 1;
+        }
+      }
+    }
 
     // Per-rail load & stability readout pill near end indicator
     const endBadgeX = rail.end.x + dirSign * 22;
     const endBadgeY = rail.end.y;
-    ctx.fillStyle = isOverloaded
-      ? "rgba(248, 113, 113, 0.9)"
+    ctx.fillStyle = isAlert
+      ? "rgba(248, 113, 113, 0.95)"
       : isCaution
         ? "rgba(230, 194, 122, 0.85)"
         : "rgba(230, 194, 122, 0.72)";
     ctx.font = "600 8px 'JetBrains Mono', Consolas, monospace";
-    ctx.fillText(isOverloaded ? "OVLD" : "END", endBadgeX, endBadgeY + 0.5);
+    const endLabel = hasConflict ? "CNFL" : isOverloaded ? "OVLD" : "END";
+    ctx.fillText(endLabel, endBadgeX, endBadgeY + 0.5);
 
     if (typeof rail.currentLoad === "number" && typeof rail.maxSafeLoad === "number") {
       const loadText = `${rail.currentLoad.toFixed(1)}/${rail.maxSafeLoad.toFixed(1)}`;

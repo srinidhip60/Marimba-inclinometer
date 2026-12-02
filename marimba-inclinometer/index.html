@@ -97,9 +97,16 @@
           </header>
 
           <div class="gameplay-stage-spacer">
-            <div id="overload-warning" class="overload-banner" role="status" aria-live="polite" hidden>
-              <span class="overload-dot" aria-hidden="true"></span>
-              <span id="overload-warning-text">OVERLOAD WARNING · REDUCE RAIL INCLINATION</span>
+            <div class="stage-alert-stack">
+              <div id="charge-conflict-warning" class="overload-banner conflict-banner" role="alert" aria-live="assertive" hidden>
+                <span class="overload-dot" aria-hidden="true"></span>
+                <span id="charge-conflict-warning-text">CHARGE CONFLICT · IDENTICAL CHARGES CANNOT SHARE A RAIL</span>
+              </div>
+
+              <div id="overload-warning" class="overload-banner" role="status" aria-live="polite" hidden>
+                <span class="overload-dot" aria-hidden="true"></span>
+                <span id="overload-warning-text">OVERLOAD WARNING · REDUCE RAIL INCLINATION</span>
+              </div>
             </div>
 
             <div id="pause-overlay" class="pause-overlay" hidden>
@@ -130,7 +137,7 @@
           <footer class="gameplay-instructions" aria-label="Stage Instructions">
             <span id="hud-stage-pill" class="instruction-pill">SWITCHBACK RAILS &middot; LEVEL 01</span>
             <span class="instruction-text">
-              Balance harmonic loads across tilted marimba rails &bull; Keep identical charges separated &bull; Time shifts around off-beat dampeners
+              Drag charged nodes between rails (Teal + / Gold &minus;) &bull; Keep identical charges separated &bull; Tilt inclinometer with A/D or dial
             </span>
           </footer>
         </section>
@@ -155,31 +162,31 @@
             </p>
 
             <div id="level-select-grid" class="level-grid" role="list" aria-label="Configured levels">
-              <div class="level-slot" role="listitem" data-level-id="1">
+              <button type="button" class="level-slot" role="listitem" data-action="select-level" data-level-id="1">
                 <span class="level-index">01</span>
                 <span class="level-name">Beginner Balance</span>
                 <span class="level-status">Beginner</span>
-              </div>
-              <div class="level-slot" role="listitem" data-level-id="2">
+              </button>
+              <button type="button" class="level-slot" role="listitem" data-action="select-level" data-level-id="2">
                 <span class="level-index">02</span>
                 <span class="level-name">Steep Switchbacks</span>
                 <span class="level-status">Easy</span>
-              </div>
-              <div class="level-slot" role="listitem" data-level-id="3">
+              </button>
+              <button type="button" class="level-slot" role="listitem" data-action="select-level" data-level-id="3">
                 <span class="level-index">03</span>
                 <span class="level-name">Charged Node Challenge</span>
                 <span class="level-status">Intermediate</span>
-              </div>
-              <div class="level-slot" role="listitem" data-level-id="4">
+              </button>
+              <button type="button" class="level-slot" role="listitem" data-action="select-level" data-level-id="4">
                 <span class="level-index">04</span>
                 <span class="level-name">Acoustic Timing</span>
                 <span class="level-status">Hard</span>
-              </div>
-              <div class="level-slot" role="listitem" data-level-id="5">
+              </button>
+              <button type="button" class="level-slot" role="listitem" data-action="select-level" data-level-id="5">
                 <span class="level-index">05</span>
                 <span class="level-name">Grand Amphitheater</span>
                 <span class="level-status">Master</span>
-              </div>
+              </button>
             </div>
 
             <div class="card-actions">
@@ -295,6 +302,7 @@
 
   <script defer src="js/config.js"></script>
   <script defer src="js/rails.js"></script>
+  <script defer src="js/nodes.js"></script>
   <script defer src="js/entities.js"></script>
   <script defer src="js/levels.js"></script>
   <script defer src="js/state.js"></script>

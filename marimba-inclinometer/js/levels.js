@@ -573,6 +573,8 @@
             ...posSpec,
             charge,
             loadValue,
+            animateAppear: true,
+            appearDelay: nodeIdx * 0.055,
           },
           rail,
           nodeIdx
@@ -581,6 +583,14 @@
         if (rail) {
           rail.assignedNodeIds.push(node.id);
           rail.loadSum += node.loadValue;
+          if (!rail.chargeSummary) {
+            rail.chargeSummary = { positive: 0, negative: 0 };
+          }
+          if (node.charge > 0) {
+            rail.chargeSummary.positive += 1;
+          } else {
+            rail.chargeSummary.negative += 1;
+          }
         }
         return node;
       });

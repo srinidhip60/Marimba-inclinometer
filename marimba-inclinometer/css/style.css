@@ -217,18 +217,28 @@ body {
   text-shadow: 0 0 10px rgba(248, 113, 113, 0.45);
 }
 
-.overload-banner {
+.stage-alert-stack {
   position: absolute;
   top: 10px;
   left: 50%;
   transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.overload-banner {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 8px;
   padding: 6px 14px;
   border-radius: 999px;
   border: 1px solid rgba(248, 113, 113, 0.55);
-  background: rgba(34, 12, 22, 0.86);
+  background: rgba(34, 12, 22, 0.88);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
   color: #fecaca;
@@ -239,6 +249,13 @@ body {
   white-space: nowrap;
   box-shadow: 0 6px 22px rgba(248, 113, 113, 0.22);
   pointer-events: none;
+}
+
+.conflict-banner {
+  border-color: rgba(251, 146, 60, 0.68);
+  background: rgba(44, 14, 22, 0.92);
+  color: #ffe4e6;
+  box-shadow: 0 8px 26px rgba(248, 113, 113, 0.3);
 }
 
 .overload-banner[hidden] {
@@ -694,6 +711,27 @@ body {
   border-radius: var(--radius-sm);
   border: 1px solid var(--border-subtle);
   background: rgba(14, 24, 44, 0.7);
+  color: inherit;
+  font-family: inherit;
+  text-align: center;
+  cursor: pointer;
+  transition:
+    border-color var(--transition-fast),
+    background-color var(--transition-fast),
+    transform var(--transition-fast),
+    box-shadow var(--transition-fast);
+}
+
+.level-slot:hover {
+  border-color: var(--border-teal);
+  background: rgba(20, 35, 64, 0.88);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(4, 10, 22, 0.45);
+}
+
+.level-slot:focus-visible {
+  outline: 2px solid var(--accent-teal);
+  outline-offset: 2px;
 }
 
 .level-index {
