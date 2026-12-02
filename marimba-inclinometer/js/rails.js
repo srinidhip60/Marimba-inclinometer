@@ -186,6 +186,9 @@
       conflictChargeType: null,
       conflictWarning: "",
       dropState: null,
+      targetState: null,
+      previewT: null,
+      placementFlashTimer: 0,
       chargeSummary: { positive: 0, negative: 0 },
     };
   }
@@ -369,28 +372,40 @@
     ctx.fillStyle = PALETTE.railShadow;
     ctx.fill();
 
-    // 3. Outer distinct rail boundary aura (shifts to coral on conflict/overload, or teal/gold on valid drop target)
+    // 3. Outer distinct rail boundary aura (shifts to coral on conflict/overload, or teal/gold on valid/available target)
     const hasConflict = Boolean(
       rail.hasChargeConflict || rail.conflictHighlightTimer > 0 || rail.dropState === "invalid"
     );
     const isValidDrop = !hasConflict && rail.dropState === "valid";
+    const isAvailableTarget = !hasConflict && !isValidDrop && rail.targetState === "available";
+    const isPlacementFlash = !hasConflict && rail.placementFlashTimer > 0;
     const isOverloaded = Boolean(rail.isOverloaded || rail.stabilityStatus === "OVERLOADED");
     const isAlert = hasConflict || isOverloaded;
     const isCaution = !isAlert && rail.stabilityStatus === "CAUTION";
-    const auraPulse = isAlert ? 0.42 + 0.28 * Math.sin(time * 8) : isValidDrop ? 0.52 + 0.2 * Math.sin(time * 6) : 0.24;
+    const auraPulse = isAlert
+      ? 0.42 + 0.28 * Math.sin(time * 8)
+      : isValidDrop
+        ? 0.56 + 0.24 * Math.sin(time * 6)
+        : isAvailableTarget
+          ? 0.32 + 0.16 * Math.sin(time * 4)
+          : isPlacementFlash
+            ? 0.65 * Math.min(1, rail.placementFlashTimer * 2.2)
+            : 0.24;
     const auraStroke = isAlert
       ? `rgba(248, 113, 113, ${auraPulse.toFixed(3)})`
-      : isValidDrop
+      : isValidDrop || isPlacementFlash
         ? `rgba(45, 212, 191, ${auraPulse.toFixed(3)})`
-        : isCaution
-          ? "rgba(230, 194, 122, 0.42)"
-          : isGoldAccent
-            ? "rgba(230, 194, 122, 0.24)"
-            : "rgba(45, 212, 191, 0.24)";
+        : isAvailableTarget
+          ? `rgba(45, 212, 191, ${auraPulse.toFixed(3)})`
+          : isCaution
+            ? "rgba(230, 194, 122, 0.42)"
+            : isGoldAccent
+              ? "rgba(230, 194, 122, 0.24)"
+              : "rgba(45, 212, 191, 0.24)";
 
     drawRoundedRectPath(ctx, -halfLen - 2, -halfThick - 2, length + 4, rail.thickness + 4, halfThick + 2);
     ctx.strokeStyle = auraStroke;
-    ctx.lineWidth = isAlert ? 2.6 : isValidDrop ? 2.2 : 1.25;
+    ctx.lineWidth = isAlert ? 2.6 : isValidDrop || isPlacementFlash ? 2.3 : isAvailableTarget ? 1.8 : 1.25;
     ctx.stroke();
 
     if (hasConflict) {
@@ -400,11 +415,21 @@
       ctx.setLineDash([7, 5]);
       ctx.stroke();
       ctx.setLineDash([]);
+    } else if (isValidDrop || isAvailableTarget) {
+      drawRoundedRectPath(ctx, -halfLen - 6, -halfThick - 6, length + 12, rail.thickness + 12, halfThick + 6);
+      ctx.strokeStyle = isValidDrop
+        ? "rgba(45, 212, 191, 0.68)"
+        : "rgba(45, 212, 191, 0.34)";
+      ctx.lineWidth = isValidDrop ? 1.6 : 1.1;
+      ctx.setLineDash([6, 6]);
+      ctx.lineDashOffset = -(time * 16);
+      ctx.stroke();
+      ctx.setLineDash([]);
     }
 
     // 4. Main rounded marimba rail chassis
     const bodyGrad = ctx.createLinearGradient(0, -halfThick, 0, halfThick);
-    bodyGrad.addColorStop(0, isAlert ? "#3b1828" : isValidDrop ? "#1b3e4f" : "#1c3054");
+    bodyGrad.addColorStop(0, isAlert ? "#3b1828" : isValidDrop || isAvailableTarget ? "#1b3e4f" : "#1c3054");
     bodyGrad.addColorStop(0.55, isAlert ? "#291220" : rail.color || PALETTE.railBody);
     bodyGrad.addColorStop(1, "#0d182d");
 
@@ -414,12 +439,14 @@
     ctx.strokeStyle = isAlert
       ? "rgba(248, 113, 113, 0.88)"
       : isValidDrop
-        ? "rgba(45, 212, 191, 0.88)"
-        : isCaution
-          ? "rgba(230, 194, 122, 0.72)"
-          : isGoldAccent
-            ? "rgba(230, 194, 122, 0.56)"
-            : "rgba(45, 212, 191, 0.56)";
+        ? "rgba(45, 212, 191, 0.9)"
+        : isAvailableTarget
+          ? "rgba(45, 212, 191, 0.68)"
+          : isCaution
+            ? "rgba(230, 194, 122, 0.72)"
+            : isGoldAccent
+              ? "rgba(230, 194, 122, 0.56)"
+              : "rgba(45, 212, 191, 0.56)";
     ctx.lineWidth = isAlert || isValidDrop ? 1.9 : 1.5;
     ctx.stroke();
 
@@ -537,6 +564,30 @@
     ctx.fill();
 
     ctx.restore();
+
+    // 10b. Ghost landing preview reticle on valid/available target rails
+    if ((isValidDrop || isAvailableTarget) && typeof rail.previewT === "number") {
+      const targetPos = getRailPosition(
+        rail,
+        rail.previewT,
+        halfThick + PHYSICS.defaultNodeRadius + PHYSICS.nodeRailClearance
+      );
+      const previewAlpha = isValidDrop ? 0.85 : 0.42 + 0.16 * Math.sin(time * 4);
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(targetPos.x, targetPos.y, PHYSICS.defaultNodeRadius + 2, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(45, 212, 191, ${previewAlpha.toFixed(3)})`;
+      ctx.lineWidth = isValidDrop ? 2 : 1.3;
+      ctx.setLineDash([4, 4]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.beginPath();
+      ctx.arc(targetPos.x, targetPos.y, 3, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(45, 212, 191, ${(previewAlpha * 0.75).toFixed(3)})`;
+      ctx.fill();
+      ctx.restore();
+    }
 
     // 11. Subtle upright Rail ID / Start & End badges in screen space
     const dirSign = dx >= 0 ? 1 : -1;

@@ -179,6 +179,13 @@
     }),
   });
 
+  const GAMEPLAY_BOUNDS = Object.freeze({
+    left: 48,
+    right: LOGICAL_WIDTH - 48,
+    top: 96,
+    bottom: 595,
+  });
+
   const NODE_MOVEMENT_STATES = Object.freeze({
     IDLE: "idle",
     DRAGGING: "dragging",
@@ -190,13 +197,14 @@
 
   const GAME_CONFIG = Object.freeze({
     title: "MARIMBA INCLINOMETER",
-    phase: 8,
+    phase: 9,
     totalLevels: 5,
     stage: Object.freeze({
       logicalWidth: LOGICAL_WIDTH,
       logicalHeight: LOGICAL_HEIGHT,
       aspectRatio: ASPECT_RATIO,
     }),
+    gameplayBounds: GAMEPLAY_BOUNDS,
     states: GAME_STATES,
     completionStatuses: COMPLETION_STATUSES,
     screenElementIds: SCREEN_ELEMENT_IDS,
@@ -216,6 +224,7 @@
     LOGICAL_WIDTH,
     LOGICAL_HEIGHT,
     ASPECT_RATIO,
+    GAMEPLAY_BOUNDS,
     GAME_STATES,
     COMPLETION_STATUSES,
     SCREEN_ELEMENT_IDS,

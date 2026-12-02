@@ -218,6 +218,7 @@
     global.addEventListener("keyup", handleKeyUp);
     global.addEventListener("mousemove", handleCanvasPointerMove);
     global.addEventListener("mouseup", handleCanvasPointerUp);
+    global.addEventListener("blur", handleCanvasPointerUp);
 
     if (dom.uiOverlay) {
       dom.uiOverlay.addEventListener("click", handleOverlayClick);
@@ -283,19 +284,15 @@
     });
   }
 
-  function selectNode(nodeId) {
-    const nodes = gameState.gameplay.nodes;
-    let selected = null;
-    nodes.forEach((node) => {
-      const match = node.id === nodeId;
-      node.isSelected = match;
-      if (match) {
-        selected = node;
-      }
-    });
-    playerState.selectedNodeId = selected ? selected.id : null;
-    gameState.gameplay.selectedNodeId = playerState.selectedNodeId;
-    return selected;
+  function selectNode(nodeOrId) {
+    const res = Nodes.selectNode(
+      nodeOrId,
+      gameState.gameplay.nodes,
+      gameState.gameplay.rails
+    );
+    playerState.selectedNodeId = res.selectedNodeId;
+    gameState.gameplay.selectedNodeId = res.selectedNodeId;
+    return res.selectedNode;
   }
 
   function selectNextNode() {
@@ -313,41 +310,94 @@
     gameState.gameplay.moveWarningTimer = message ? Number(durationSec) || 2.8 : 0;
   }
 
-  function moveNodeToRail(nodeOrId, targetRailOrId, targetT) {
+  function validateNodeMove(nodeOrId, targetRailOrSpec, allNodes, options) {
     const node = typeof nodeOrId === "string" ? getNodeById(nodeOrId) : nodeOrId;
-    const targetRail =
-      typeof targetRailOrId === "string" ? getRailById(targetRailOrId) : targetRailOrId;
-    const rails = gameState.gameplay.rails;
-    const nodes = gameState.gameplay.nodes;
+    return Nodes.validateNodeMove(
+      node,
+      targetRailOrSpec,
+      allNodes || gameState.gameplay.nodes,
+      {
+        rails: gameState.gameplay.rails,
+        ...(options || {}),
+      }
+    );
+  }
 
-    const result = Nodes.assignNodeToRail(node, targetRail, rails, nodes, { targetT });
-
+  function applyMoveOutcome(result, node) {
+    if (!result) {
+      return result;
+    }
     if (result.committed) {
-      if (result.changedRail) {
+      if (result.changedRail || result.movedAlongRail) {
         playerState.recordMove();
         scoringSystem.recordMove(false);
         gameState.gameplay.moves = playerState.moves;
       }
       showMoveWarning("", 0);
-    } else {
+    } else if (result.rejected) {
       collisionManager.recordBlockedMove();
-      if (node) {
-        const originRail = getRailById(node.originRailId || node.railId);
-        if (originRail) {
-          node.railId = originRail.id;
-          node.assignedRail = originRail.id;
-          node.railIndex = originRail.index;
-          node.t = node.originT != null ? node.originT : node.t;
-          const originPos = Nodes.computeNodePositionOnRail(originRail, node.t, node.radius);
-          node.x = originPos.x;
-          node.y = originPos.y;
-        }
-      }
-      showMoveWarning(result.validation.warning, 3.0);
+      showMoveWarning(
+        (result.validation && result.validation.warning) || "INVALID MOVE BLOCKED",
+        3.0
+      );
     }
-
+    if (node && node.isSelected) {
+      selectNode(node.id);
+    }
     syncSceneToInclinometer();
     return result;
+  }
+
+  function moveNode(nodeOrId, target, options) {
+    const node = typeof nodeOrId === "string" ? getNodeById(nodeOrId) : nodeOrId;
+    const res = Nodes.moveNode(node, target, {
+      rails: gameState.gameplay.rails,
+      nodes: gameState.gameplay.nodes,
+      ...(options || {}),
+    });
+
+    if (res.mode === "drag") {
+      if (res.candidateRail && res.candidateRail.id !== node.originRailId && res.validation) {
+        if (!res.validation.valid) {
+          showMoveWarning(res.validation.warning, 0.5);
+        } else if (gameState.gameplay.moveWarningTimer <= 0.6) {
+          showMoveWarning("", 0);
+        }
+      } else if (gameState.gameplay.moveWarningTimer <= 0.6) {
+        showMoveWarning("", 0);
+      }
+      syncGameplayControlsUI();
+      return res;
+    }
+
+    return applyMoveOutcome(res, node);
+  }
+
+  function releaseNode(nodeOrId, options) {
+    const node = typeof nodeOrId === "string" ? getNodeById(nodeOrId) : nodeOrId;
+    gameState.gameplay.draggedNodeId = null;
+    const res = Nodes.releaseNode(node, {
+      rails: gameState.gameplay.rails,
+      nodes: gameState.gameplay.nodes,
+      ...(options || {}),
+    });
+    return applyMoveOutcome(res, node);
+  }
+
+  function animateNodeMovement(deltaTime) {
+    Nodes.animateNodeMovement(
+      gameState.gameplay.nodes,
+      gameState.gameplay.rails,
+      deltaTime,
+      settings
+    );
+  }
+
+  function moveNodeToRail(nodeOrId, targetRailOrId, targetT) {
+    const node = typeof nodeOrId === "string" ? getNodeById(nodeOrId) : nodeOrId;
+    const targetRail =
+      typeof targetRailOrId === "string" ? getRailById(targetRailOrId) : targetRailOrId;
+    return moveNode(node, targetRail, { targetT });
   }
 
   function handleCanvasPointerDown(event) {
@@ -362,19 +412,11 @@
     gameState.pointer.y = pt.y;
     gameState.pointer.isInside = true;
 
-    const hitNode = Nodes.findNodeAtPoint(gameState.gameplay.nodes, pt.x, pt.y, 8);
+    const hitNode = Nodes.findNodeAtPoint(gameState.gameplay.nodes, pt.x, pt.y, 10);
     if (hitNode && !hitNode.isLocked) {
       selectNode(hitNode.id);
-      hitNode.originRailId = hitNode.assignedRail || hitNode.railId;
-      hitNode.originRailIndex = hitNode.railIndex;
-      hitNode.originT = hitNode.t;
-      hitNode.isDragging = true;
-      hitNode.movementState = Config.NODE_MOVEMENT_STATES.DRAGGING;
-      hitNode.x = pt.x;
-      hitNode.y = pt.y;
-      hitNode.renderX = pt.x;
-      hitNode.renderY = pt.y;
       gameState.gameplay.draggedNodeId = hitNode.id;
+      moveNode(hitNode, { x: pt.x, y: pt.y }, { immediate: true });
       syncCanvasCursor();
       return;
     }
@@ -392,9 +434,9 @@
     // Click on a rail while a node is selected to move it there
     const selectedNode = getNodeById(gameState.gameplay.selectedNodeId);
     if (selectedNode) {
-      const railHit = Nodes.findNearestRailForPoint(gameState.gameplay.rails, pt.x, pt.y, 32);
-      if (railHit && railHit.rail.id !== (selectedNode.assignedRail || selectedNode.railId)) {
-        moveNodeToRail(selectedNode, railHit.rail, railHit.projection.t);
+      const railHit = Nodes.findNearestRailForPoint(gameState.gameplay.rails, pt.x, pt.y, 34);
+      if (railHit) {
+        moveNode(selectedNode, railHit.rail, { targetT: railHit.projection.t });
         syncCanvasCursor();
         return;
       }
@@ -421,37 +463,9 @@
 
     if (gameState.currentState === GAME_STATES.GAMEPLAY) {
       if (draggedNode) {
-        draggedNode.x = Math.max(48, Math.min(LOGICAL_WIDTH - 48, pt.x));
-        draggedNode.y = Math.max(96, Math.min(595, pt.y));
-        draggedNode.renderX = draggedNode.x;
-        draggedNode.renderY = draggedNode.y;
-
-        clearRailDropStates();
-        const candidate = Nodes.findNearestRailForPoint(
-          gameState.gameplay.rails,
-          draggedNode.x,
-          draggedNode.y,
-          62
-        );
-        if (candidate && candidate.rail.id !== draggedNode.originRailId) {
-          const check = Nodes.validateRailAssignment(
-            draggedNode,
-            candidate.rail,
-            gameState.gameplay.nodes,
-            { targetT: candidate.projection.t }
-          );
-          candidate.rail.dropState = check.valid ? "valid" : "invalid";
-          if (!check.valid) {
-            showMoveWarning(check.warning, 0.5);
-          } else if (gameState.gameplay.moveWarningTimer <= 0.6) {
-            showMoveWarning("", 0);
-          }
-        } else if (gameState.gameplay.moveWarningTimer <= 0.6) {
-          showMoveWarning("", 0);
-        }
-        syncGameplayControlsUI();
+        moveNode(draggedNode, { x: pt.x, y: pt.y });
       } else {
-        const hovered = Nodes.findNodeAtPoint(gameState.gameplay.nodes, pt.x, pt.y, 8);
+        const hovered = Nodes.findNodeAtPoint(gameState.gameplay.nodes, pt.x, pt.y, 10);
         gameState.gameplay.hoveredNodeId = hovered ? hovered.id : null;
         gameState.gameplay.nodes.forEach((n) => {
           n.isHovered = Boolean(hovered && n.id === hovered.id);
@@ -465,45 +479,7 @@
   function handleCanvasPointerUp() {
     const draggedNode = getNodeById(gameState.gameplay.draggedNodeId);
     if (draggedNode) {
-      clearRailDropStates();
-      const candidate = Nodes.findNearestRailForPoint(
-        gameState.gameplay.rails,
-        draggedNode.x,
-        draggedNode.y,
-        62
-      );
-      gameState.gameplay.draggedNodeId = null;
-      draggedNode.isDragging = false;
-
-      if (candidate && candidate.rail.id !== draggedNode.originRailId) {
-        moveNodeToRail(draggedNode, candidate.rail, candidate.projection.t);
-      } else if (candidate && candidate.rail.id === draggedNode.originRailId) {
-        // Reposition along the same rail if there is no same-charge conflict
-        const sameRailCheck = Nodes.validateRailAssignment(
-          draggedNode,
-          candidate.rail,
-          gameState.gameplay.nodes,
-          { targetT: candidate.projection.t }
-        );
-        if (sameRailCheck.valid) {
-          const movedSignificantly = Math.abs(sameRailCheck.suggestedT - draggedNode.originT) > 0.04;
-          draggedNode.t = sameRailCheck.suggestedT;
-          draggedNode.originT = draggedNode.t;
-          draggedNode.movementState = Config.NODE_MOVEMENT_STATES.SETTLING;
-          if (movedSignificantly) {
-            playerState.recordMove();
-            gameState.gameplay.moves = playerState.moves;
-          }
-        } else {
-          draggedNode.t = draggedNode.originT;
-          draggedNode.movementState = Config.NODE_MOVEMENT_STATES.SETTLING;
-        }
-        syncSceneToInclinometer();
-      } else {
-        draggedNode.t = draggedNode.originT;
-        draggedNode.movementState = Config.NODE_MOVEMENT_STATES.SETTLING;
-        syncSceneToInclinometer();
-      }
+      releaseNode(draggedNode);
     }
 
     handleInclinometerInput({ type: "pointerup" });
@@ -607,6 +583,25 @@
         return;
       }
 
+      if (/^[1-9]$/.test(event.key)) {
+        const idx = Number(event.key) - 1;
+        if (idx < gameState.gameplay.nodes.length) {
+          selectNode(gameState.gameplay.nodes[idx].id);
+          return;
+        }
+      }
+
+      if (event.key === "q" || event.key === "Q" || event.key === "[" || event.key === "e" || event.key === "E" || event.key === "]") {
+        const selected = getNodeById(gameState.gameplay.selectedNodeId) || gameState.gameplay.nodes[0];
+        const rail = selected ? getRailById(selected.assignedRail || selected.railId) : null;
+        if (selected && rail) {
+          selectNode(selected.id);
+          const step = event.key === "q" || event.key === "Q" || event.key === "[" ? -0.08 : 0.08;
+          moveNode(selected, rail, { targetT: selected.t + step, strictPosition: true });
+          return;
+        }
+      }
+
       if (event.key === "ArrowUp" || event.key === "ArrowDown" || event.key === "w" || event.key === "W" || event.key === "s" || event.key === "S") {
         const selected = getNodeById(gameState.gameplay.selectedNodeId) || gameState.gameplay.nodes[0];
         if (selected && gameState.gameplay.rails.length > 0) {
@@ -617,7 +612,7 @@
             Math.min(gameState.gameplay.rails.length - 1, (selected.railIndex || 0) + dir)
           );
           if (nextIdx !== selected.railIndex) {
-            moveNodeToRail(selected, gameState.gameplay.rails[nextIdx], selected.t);
+            moveNode(selected, gameState.gameplay.rails[nextIdx], { targetT: selected.t });
           }
           if (event.key === "ArrowUp" || event.key === "ArrowDown") {
             event.preventDefault();
@@ -694,6 +689,7 @@
         draggedNode.movementState = Config.NODE_MOVEMENT_STATES.IDLE;
       }
       gameState.gameplay.draggedNodeId = null;
+      selectNode(null);
       clearRailDropStates();
     }
 
@@ -1051,24 +1047,17 @@
         }
       }
 
-      const railById = {};
       gameState.gameplay.rails.forEach((rail) => {
         if (rail.conflictHighlightTimer > 0) {
           rail.conflictHighlightTimer = Math.max(0, rail.conflictHighlightTimer - deltaTime);
         }
-        railById[rail.id] = rail;
+        if (rail.placementFlashTimer > 0) {
+          rail.placementFlashTimer = Math.max(0, rail.placementFlashTimer - deltaTime);
+        }
       });
 
       updateInclinometer(deltaTime);
-
-      gameState.gameplay.nodes.forEach((node) => {
-        Nodes.updateNodeState(
-          node,
-          railById[node.assignedRail || node.railId],
-          deltaTime,
-          settings
-        );
-      });
+      animateNodeMovement(deltaTime);
     }
   }
 
@@ -1497,8 +1486,12 @@
     detectNodeCollision,
     checkChargeConflict,
     validateRailAssignment,
-    moveNodeToRail,
+    validateNodeMove,
     selectNode,
+    moveNode,
+    releaseNode,
+    animateNodeMovement,
+    moveNodeToRail,
     getRailPosition,
     getRailAngle,
     calculateLoadDistribution,

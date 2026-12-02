@@ -14,6 +14,12 @@
   const PHYSICS = Config.PHYSICS_CONFIG;
   const CHARGE_TYPES = Config.CHARGE_TYPES;
   const MOVEMENT_STATES = Config.NODE_MOVEMENT_STATES;
+  const DEFAULT_BOUNDS = Config.GAMEPLAY_BOUNDS || {
+    left: 48,
+    right: Config.LOGICAL_WIDTH - 48,
+    top: 96,
+    bottom: 595,
+  };
 
   let generatedNodeCounter = 0;
 
@@ -221,6 +227,8 @@
       y: position.y,
       renderX: position.x,
       renderY: position.y,
+      dragTargetX: position.x,
+      dragTargetY: position.y,
       targetX: position.x,
       targetY: position.y,
       anchorX: position.anchorX,
@@ -245,6 +253,9 @@
       appearDelay: Number(safeSpec.appearDelay) || 0,
       appearElapsed: 0,
       blockedTimer: 0,
+      placementBounce: 0,
+      placementRipple: null,
+      idleOffsetY: 0,
       isDragging: movementState === MOVEMENT_STATES.DRAGGING,
       isHovered: false,
       isSelected: false,
@@ -815,6 +826,7 @@
       }
       return {
         committed: false,
+        rejected: true,
         validation,
       };
     }
@@ -829,88 +841,590 @@
     node.originT = node.t;
     node.isDragging = false;
     node.movementState = MOVEMENT_STATES.SETTLING;
+    node.placementBounce = 1.0;
 
     const pos = computeNodePositionOnRail(targetRail, node.t, node.radius);
     node.x = pos.x;
     node.y = pos.y;
+    node.dragTargetX = pos.x;
+    node.dragTargetY = pos.y;
     node.targetX = pos.x;
     node.targetY = pos.y;
     node.anchorX = pos.anchorX;
     node.anchorY = pos.anchorY;
+    node.placementRipple = {
+      x: pos.x,
+      y: pos.y,
+      progress: 0,
+      color: normalizeCharge(node.charge, node.chargeType).color,
+    };
+    if (typeof targetRail === "object") {
+      targetRail.placementFlashTimer = 0.45;
+    }
 
     syncRailNodeAssignments(rails, allNodes);
 
     return {
       committed: true,
+      rejected: false,
       changedRail: oldRailId !== targetRail.id,
       validation,
     };
   }
 
+  function clampToGameplayBounds(x, y, radius, customBounds) {
+    const b = customBounds || DEFAULT_BOUNDS;
+    const pad = Math.min(20, Math.max(0, (Number(radius) || PHYSICS.defaultNodeRadius) * 0.4));
+    return {
+      x: clamp(Number(x) || 0, b.left + pad, b.right - pad),
+      y: clamp(Number(y) || 0, b.top + pad, b.bottom - pad),
+    };
+  }
+
   /**
-   * Advances smooth node appearance, blocked shake timers, and position interpolation.
+   * Selects a node (or clears selection when null) and updates available rail target highlights.
    */
-  function updateNodeState(node, assignedRail, deltaTime, settings) {
+  function selectNode(nodeOrId, allNodes, rails) {
+    const safeNodes = Array.isArray(allNodes) ? allNodes : [];
+    const safeRails = Array.isArray(rails) ? rails : [];
+    const targetId =
+      nodeOrId && typeof nodeOrId === "object"
+        ? nodeOrId.id
+        : typeof nodeOrId === "string"
+          ? nodeOrId
+          : null;
+
+    let selectedNode = null;
+    safeNodes.forEach((n) => {
+      if (!n) {
+        return;
+      }
+      const match = Boolean(targetId && n.id === targetId);
+      n.isSelected = match;
+      if (match) {
+        selectedNode = n;
+      }
+    });
+
+    const availableRailIds = [];
+    const blockedRailIds = [];
+
+    safeRails.forEach((rail) => {
+      if (!rail) {
+        return;
+      }
+      if (!selectedNode) {
+        rail.targetState = null;
+        rail.previewT = null;
+        return;
+      }
+
+      const currentRailId = selectedNode.assignedRail || selectedNode.railId;
+      if (rail.id === currentRailId) {
+        rail.targetState = "current";
+        rail.previewT = selectedNode.t;
+        return;
+      }
+
+      const check = validateRailAssignment(selectedNode, rail, safeNodes, {
+        targetT: selectedNode.t,
+      });
+      if (check.valid) {
+        rail.targetState = "available";
+        rail.previewT = check.suggestedT;
+        availableRailIds.push(rail.id);
+      } else {
+        rail.targetState = "blocked";
+        rail.previewT = null;
+        blockedRailIds.push(rail.id);
+      }
+    });
+
+    return {
+      selectedNode,
+      selectedNodeId: selectedNode ? selectedNode.id : null,
+      availableRailIds,
+      blockedRailIds,
+    };
+  }
+
+  /**
+   * Validates a proposed node move against rail geometry, gameplay bounds,
+   * charge conflict rules, rail capacity, and physical spacing.
+   */
+  function validateNodeMove(node, targetRailOrSpec, allNodes, options) {
+    const opts = options || {};
     if (!node) {
-      return;
+      return validateRailAssignment(null, null, allNodes, opts);
     }
 
+    let targetRail = targetRailOrSpec;
+    let targetT = opts.targetT;
+    let checkX = opts.x;
+    let checkY = opts.y;
+
+    if (
+      targetRailOrSpec &&
+      typeof targetRailOrSpec === "object" &&
+      !targetRailOrSpec.start &&
+      (targetRailOrSpec.rail || targetRailOrSpec.railId)
+    ) {
+      targetRail = targetRailOrSpec.rail || targetRailOrSpec.railId;
+      if (typeof targetRailOrSpec.t === "number") {
+        targetT = targetRailOrSpec.t;
+      }
+      if (typeof targetRailOrSpec.x === "number") {
+        checkX = targetRailOrSpec.x;
+      }
+      if (typeof targetRailOrSpec.y === "number") {
+        checkY = targetRailOrSpec.y;
+      }
+    }
+
+    const bounds = opts.bounds || DEFAULT_BOUNDS;
+    if (
+      typeof checkX === "number" &&
+      typeof checkY === "number" &&
+      (checkX < bounds.left || checkX > bounds.right || checkY < bounds.top || checkY > bounds.bottom)
+    ) {
+      return {
+        valid: false,
+        allowed: false,
+        reason: "OUT_OF_BOUNDS",
+        warning: "MOVE BLOCKED · NODE MUST STAY WITHIN GAMEPLAY BOUNDARIES",
+        railId: targetRail && targetRail.id ? targetRail.id : null,
+        railLabel: targetRail && targetRail.label ? targetRail.label : "",
+        nodeId: node.id,
+        chargeType: node.chargeType,
+        conflictingNodeIds: [],
+        projectedBaseLoad: Number(node.loadValue) || 1,
+        maxSafeLoad: targetRail ? targetRail.maxSafeLoad || null : null,
+        suggestedT: node.t,
+      };
+    }
+
+    const assignmentCheck = validateRailAssignment(node, targetRail, allNodes, {
+      ...opts,
+      targetT,
+    });
+
+    if (assignmentCheck.valid && targetRail && typeof targetRail === "object" && targetRail.start) {
+      const targetPos = computeNodePositionOnRail(
+        targetRail,
+        assignmentCheck.suggestedT,
+        node.radius
+      );
+      if (
+        targetPos.x < bounds.left ||
+        targetPos.x > bounds.right ||
+        targetPos.y < bounds.top ||
+        targetPos.y > bounds.bottom
+      ) {
+        return {
+          ...assignmentCheck,
+          valid: false,
+          allowed: false,
+          reason: "OUT_OF_BOUNDS",
+          warning: "MOVE BLOCKED · TARGET POSITION OUTSIDE GAMEPLAY BOUNDARIES",
+        };
+      }
+      assignmentCheck.targetPos = targetPos;
+    }
+
+    return assignmentCheck;
+  }
+
+  /**
+   * Moves a node either continuously in drag coordinates ({ x, y }) or to a target rail/t.
+   */
+  function moveNode(nodeOrId, target, context) {
+    const ctxObj = context || {};
+    const safeNodes = Array.isArray(ctxObj.nodes) ? ctxObj.nodes : [];
+    const safeRails = Array.isArray(ctxObj.rails) ? ctxObj.rails : [];
+    const node =
+      typeof nodeOrId === "string"
+        ? safeNodes.find((n) => n && n.id === nodeOrId) || null
+        : nodeOrId;
+
+    if (!node) {
+      return { moved: false, committed: false, rejected: false, reason: "NODE_NOT_FOUND" };
+    }
+
+    if (node.isLocked) {
+      return {
+        moved: false,
+        committed: false,
+        rejected: true,
+        validation: validateNodeMove(node, safeRails[node.railIndex] || node.railId, safeNodes),
+      };
+    }
+
+    // Mode 1: Continuous pointer drag move: moveNode(node, { x, y }, { rails, nodes, bounds })
+    if (
+      target &&
+      typeof target === "object" &&
+      typeof target.x === "number" &&
+      typeof target.y === "number" &&
+      !target.start &&
+      !target.rail
+    ) {
+      const clamped = clampToGameplayBounds(target.x, target.y, node.radius, ctxObj.bounds);
+      if (!node.isDragging) {
+        node.originRailId = node.assignedRail || node.railId;
+        node.originRailIndex = node.railIndex;
+        node.originT = node.t;
+      }
+      node.isDragging = true;
+      node.movementState = MOVEMENT_STATES.DRAGGING;
+      node.dragTargetX = clamped.x;
+      node.dragTargetY = clamped.y;
+      node.x = clamped.x;
+      node.y = clamped.y;
+      if (ctxObj.immediate) {
+        node.renderX = clamped.x;
+        node.renderY = clamped.y;
+      }
+
+      safeRails.forEach((rail) => {
+        if (rail) {
+          rail.dropState = null;
+        }
+      });
+
+      const snapLimit = typeof ctxObj.snapDistance === "number" ? ctxObj.snapDistance : 64;
+      const candidate = findNearestRailForPoint(safeRails, clamped.x, clamped.y, snapLimit);
+      let validation = null;
+      if (candidate) {
+        validation = validateNodeMove(node, candidate.rail, safeNodes, {
+          targetT: candidate.projection.t,
+          rails: safeRails,
+          bounds: ctxObj.bounds,
+        });
+        if (candidate.rail.id !== node.originRailId) {
+          candidate.rail.dropState = validation.valid ? "valid" : "invalid";
+          candidate.rail.previewT = validation.suggestedT;
+        } else {
+          candidate.rail.previewT = validation.suggestedT;
+        }
+      }
+
+      return {
+        moved: true,
+        mode: "drag",
+        node,
+        x: clamped.x,
+        y: clamped.y,
+        candidateRail: candidate ? candidate.rail : null,
+        candidateT: candidate ? candidate.projection.t : null,
+        validation,
+      };
+    }
+
+    // Mode 2: Target rail / fraction move: moveNode(node, targetRail | { rail, t }, { rails, nodes })
+    const targetRail =
+      target && typeof target === "object" && !target.start
+        ? target.rail || safeRails.find((r) => r && r.id === target.railId)
+        : typeof target === "string"
+          ? safeRails.find((r) => r && r.id === target)
+          : target;
+    const targetT =
+      target && typeof target === "object" && typeof target.t === "number"
+        ? target.t
+        : ctxObj.targetT;
+
+    const validation = validateNodeMove(node, targetRail, safeNodes, {
+      targetT,
+      rails: safeRails,
+      bounds: ctxObj.bounds,
+      strictPosition: Boolean(ctxObj.strictPosition),
+      maxSafeLoad: ctxObj.maxSafeLoad,
+    });
+
+    if (!validation.valid) {
+      node.movementState = MOVEMENT_STATES.BLOCKED;
+      node.blockedTimer = 0.55;
+      node.isDragging = false;
+      if (targetRail && typeof targetRail === "object") {
+        targetRail.conflictHighlightTimer = 1.8;
+      }
+      return {
+        moved: false,
+        committed: false,
+        rejected: true,
+        node,
+        validation,
+      };
+    }
+
+    const oldRailId = node.assignedRail || node.railId;
+    const result = assignNodeToRail(node, targetRail, safeRails, safeNodes, {
+      targetT: validation.suggestedT,
+    });
+    if (result.committed) {
+      node.movementState = MOVEMENT_STATES.MOVING;
+      if (node.isSelected) {
+        selectNode(node, safeNodes, safeRails);
+      }
+    }
+    return {
+      moved: result.committed,
+      committed: result.committed,
+      rejected: !result.committed,
+      changedRail: oldRailId !== targetRail.id,
+      node,
+      validation: result.validation,
+    };
+  }
+
+  /**
+   * Releases a dragged node, committing valid rail assignments or rejecting invalid ones
+   * cleanly back to the node's valid origin rail.
+   */
+  function releaseNode(nodeOrId, context) {
+    const ctxObj = context || {};
+    const safeNodes = Array.isArray(ctxObj.nodes) ? ctxObj.nodes : [];
+    const safeRails = Array.isArray(ctxObj.rails) ? ctxObj.rails : [];
+    const node =
+      typeof nodeOrId === "string"
+        ? safeNodes.find((n) => n && n.id === nodeOrId) || null
+        : nodeOrId;
+
+    safeRails.forEach((rail) => {
+      if (rail) {
+        rail.dropState = null;
+      }
+    });
+
+    if (!node) {
+      return { released: false, committed: false, rejected: false };
+    }
+
+    const originRailId = node.originRailId || node.assignedRail || node.railId;
+    const originRail = safeRails.find((r) => r && r.id === originRailId) || null;
+    const snapLimit = typeof ctxObj.snapDistance === "number" ? ctxObj.snapDistance : 64;
+
+    let candidateRail = ctxObj.targetRail || null;
+    let candidateT = typeof ctxObj.targetT === "number" ? ctxObj.targetT : null;
+
+    if (!candidateRail) {
+      const hit = findNearestRailForPoint(safeRails, node.x, node.y, snapLimit);
+      if (hit) {
+        candidateRail = hit.rail;
+        candidateT = hit.projection.t;
+      }
+    }
+
+    node.isDragging = false;
+
+    if (!candidateRail) {
+      // Dropped outside snap radius -> return smoothly to origin rail
+      node.railId = originRailId;
+      node.assignedRail = originRailId;
+      node.t = node.originT != null ? node.originT : node.t;
+      node.movementState = MOVEMENT_STATES.SETTLING;
+      if (originRail) {
+        const pos = computeNodePositionOnRail(originRail, node.t, node.radius);
+        node.x = pos.x;
+        node.y = pos.y;
+        node.dragTargetX = pos.x;
+        node.dragTargetY = pos.y;
+      }
+      if (node.isSelected) {
+        selectNode(node, safeNodes, safeRails);
+      }
+      return {
+        released: true,
+        committed: false,
+        rejected: false,
+        cancelled: true,
+        changedRail: false,
+        node,
+      };
+    }
+
+    // Attempt assignment / repositioning onto candidateRail
+    const sameRail = candidateRail.id === originRailId;
+    const validation = validateNodeMove(node, candidateRail, safeNodes, {
+      targetT: candidateT,
+      rails: safeRails,
+      bounds: ctxObj.bounds,
+    });
+
+    if (!validation.valid) {
+      // Reject invalid move and return to valid origin
+      node.railId = originRailId;
+      node.assignedRail = originRailId;
+      node.railIndex = originRail ? originRail.index : node.originRailIndex;
+      node.t = node.originT != null ? node.originT : node.t;
+      node.movementState = MOVEMENT_STATES.BLOCKED;
+      node.blockedTimer = 0.55;
+      candidateRail.conflictHighlightTimer = 1.8;
+
+      if (originRail) {
+        const originPos = computeNodePositionOnRail(originRail, node.t, node.radius);
+        node.x = originPos.x;
+        node.y = originPos.y;
+        node.dragTargetX = originPos.x;
+        node.dragTargetY = originPos.y;
+      }
+      if (node.isSelected) {
+        selectNode(node, safeNodes, safeRails);
+      }
+      return {
+        released: true,
+        committed: false,
+        rejected: true,
+        changedRail: false,
+        node,
+        targetRail: candidateRail,
+        validation,
+      };
+    }
+
+    const prevT = node.originT != null ? node.originT : node.t;
+    const assignRes = assignNodeToRail(node, candidateRail, safeRails, safeNodes, {
+      targetT: validation.suggestedT,
+    });
+    const movedAlongRail = sameRail && Math.abs(node.t - prevT) > 0.04;
+    if (node.isSelected) {
+      selectNode(node, safeNodes, safeRails);
+    }
+
+    return {
+      released: true,
+      committed: assignRes.committed,
+      rejected: false,
+      changedRail: !sameRail && assignRes.committed,
+      movedAlongRail,
+      node,
+      targetRail: candidateRail,
+      validation: assignRes.validation,
+    };
+  }
+
+  /**
+   * Smoothly animates node entrance, drag tracking, rail-following movement,
+   * placement feedback ripples/bounce, blocked shakes, and subtle idle motion.
+   */
+  function animateNodeMovement(nodesOrNode, railsOrMap, deltaTime, settings) {
     const dt = Math.max(0, Number(deltaTime) || 0);
     const reduced = Boolean(settings && settings.reducedMotion);
+    const railMap = {};
 
-    if (node.appearProgress < 1) {
-      node.appearElapsed = (node.appearElapsed || 0) + dt;
-      if (reduced) {
-        node.appearProgress = 1;
-      } else if (node.appearElapsed >= (node.appearDelay || 0)) {
-        node.appearProgress = clamp(node.appearProgress + dt * 2.8, 0, 1);
+    if (Array.isArray(railsOrMap)) {
+      railsOrMap.forEach((rail) => {
+        if (rail && rail.id) {
+          railMap[rail.id] = rail;
+        }
+      });
+    } else if (railsOrMap && typeof railsOrMap === "object" && !railsOrMap.start) {
+      Object.assign(railMap, railsOrMap);
+    } else if (railsOrMap && railsOrMap.id) {
+      railMap[railsOrMap.id] = railsOrMap;
+    }
+
+    const list = Array.isArray(nodesOrNode) ? nodesOrNode : nodesOrNode ? [nodesOrNode] : [];
+
+    list.forEach((node) => {
+      if (!node) {
+        return;
       }
-    }
 
-    if (node.blockedTimer > 0) {
-      node.blockedTimer = Math.max(0, node.blockedTimer - dt);
-      if (node.blockedTimer === 0 && node.movementState === MOVEMENT_STATES.BLOCKED) {
-        node.movementState = MOVEMENT_STATES.SETTLING;
+      if (node.appearProgress < 1) {
+        node.appearElapsed = (node.appearElapsed || 0) + dt;
+        if (reduced) {
+          node.appearProgress = 1;
+        } else if (node.appearElapsed >= (node.appearDelay || 0)) {
+          node.appearProgress = clamp(node.appearProgress + dt * 2.8, 0, 1);
+        }
       }
-    }
 
-    if (node.movementState === MOVEMENT_STATES.DRAGGING) {
-      node.renderX = node.x;
-      node.renderY = node.y;
-      return;
-    }
-
-    if (assignedRail) {
-      const pos = computeNodePositionOnRail(assignedRail, node.t, node.radius);
-      node.x = pos.x;
-      node.y = pos.y;
-      node.targetX = pos.x;
-      node.targetY = pos.y;
-      node.anchorX = pos.anchorX;
-      node.anchorY = pos.anchorY;
-    }
-
-    if (reduced || dt <= 0) {
-      node.renderX = node.x;
-      node.renderY = node.y;
-      if (node.movementState === MOVEMENT_STATES.SETTLING) {
-        node.movementState = node.isLocked ? MOVEMENT_STATES.LOCKED : MOVEMENT_STATES.IDLE;
+      if (node.blockedTimer > 0) {
+        node.blockedTimer = Math.max(0, node.blockedTimer - dt);
+        if (node.blockedTimer === 0 && node.movementState === MOVEMENT_STATES.BLOCKED) {
+          node.movementState = MOVEMENT_STATES.SETTLING;
+        }
       }
-      return;
-    }
 
-    const lerp = 1 - Math.exp(-16 * dt);
-    node.renderX += (node.x - node.renderX) * lerp;
-    node.renderY += (node.y - node.renderY) * lerp;
-
-    const dist = Math.hypot(node.x - node.renderX, node.y - node.renderY);
-    if (dist < 0.45) {
-      node.renderX = node.x;
-      node.renderY = node.y;
-      if (node.movementState === MOVEMENT_STATES.SETTLING) {
-        node.movementState = node.isLocked ? MOVEMENT_STATES.LOCKED : MOVEMENT_STATES.IDLE;
+      if (node.placementBounce > 0) {
+        node.placementBounce = reduced ? 0 : Math.max(0, node.placementBounce - dt * 3.6);
       }
-    }
+
+      if (node.placementRipple) {
+        node.placementRipple.progress += dt * 2.4;
+        if (reduced || node.placementRipple.progress >= 1) {
+          node.placementRipple = null;
+        }
+      }
+
+      if (node.movementState === MOVEMENT_STATES.DRAGGING || node.isDragging) {
+        const tx = typeof node.dragTargetX === "number" ? node.dragTargetX : node.x;
+        const ty = typeof node.dragTargetY === "number" ? node.dragTargetY : node.y;
+        if (reduced || dt <= 0) {
+          node.renderX = tx;
+          node.renderY = ty;
+        } else {
+          const dragLerp = 1 - Math.exp(-34 * dt);
+          node.renderX += (tx - node.renderX) * dragLerp;
+          node.renderY += (ty - node.renderY) * dragLerp;
+        }
+        node.idleOffsetY = 0;
+        return;
+      }
+
+      const assignedRail = railMap[node.assignedRail || node.railId];
+      if (assignedRail) {
+        const pos = computeNodePositionOnRail(assignedRail, node.t, node.radius);
+        node.x = pos.x;
+        node.y = pos.y;
+        node.targetX = pos.x;
+        node.targetY = pos.y;
+        node.anchorX = pos.anchorX;
+        node.anchorY = pos.anchorY;
+      }
+
+      if (reduced || dt <= 0) {
+        node.renderX = node.x;
+        node.renderY = node.y;
+        node.idleOffsetY = 0;
+        if (
+          node.movementState === MOVEMENT_STATES.SETTLING ||
+          node.movementState === MOVEMENT_STATES.MOVING
+        ) {
+          node.movementState = node.isLocked ? MOVEMENT_STATES.LOCKED : MOVEMENT_STATES.IDLE;
+        }
+        return;
+      }
+
+      const speed = node.movementState === MOVEMENT_STATES.MOVING ? 14 : 18;
+      const lerp = 1 - Math.exp(-speed * dt);
+      node.renderX += (node.x - node.renderX) * lerp;
+      node.renderY += (node.y - node.renderY) * lerp;
+
+      const dist = Math.hypot(node.x - node.renderX, node.y - node.renderY);
+      if (dist < 0.45) {
+        node.renderX = node.x;
+        node.renderY = node.y;
+        if (
+          node.movementState === MOVEMENT_STATES.SETTLING ||
+          node.movementState === MOVEMENT_STATES.MOVING
+        ) {
+          node.movementState = node.isLocked ? MOVEMENT_STATES.LOCKED : MOVEMENT_STATES.IDLE;
+        }
+      }
+
+      node.idleOffsetY =
+        node.movementState === MOVEMENT_STATES.IDLE
+          ? Math.sin(((node.appearElapsed || 0) + (node.phase || 0)) * 2.1) * 0.7
+          : 0;
+    });
+  }
+
+  /**
+   * Single-node state update wrapper delegating to animateNodeMovement().
+   */
+  function updateNodeState(node, assignedRail, deltaTime, settings) {
+    animateNodeMovement(node, assignedRail, deltaTime, settings);
   }
 
   function findNodeAtPoint(nodes, x, y, extraHitRadius) {
@@ -992,17 +1506,30 @@
     const isHighlighted = Boolean(node.isHovered || node.isSelected || isDragging);
 
     const baseX = typeof node.renderX === "number" ? node.renderX : node.x;
-    const baseY = typeof node.renderY === "number" ? node.renderY : node.y;
+    const baseY = (typeof node.renderY === "number" ? node.renderY : node.y) + (node.idleOffsetY || 0);
     const shakeX = isBlocked ? Math.sin(stageTime * 55) * 4.5 : 0;
     const drawX = baseX + shakeX;
     const drawY = baseY - (isDragging ? 5 : 0);
 
-    const interactionScale = isDragging ? 1.16 : node.isHovered ? 1.07 : 1.0;
+    const bounceScale = node.placementBounce > 0 ? 1 + Math.sin(node.placementBounce * Math.PI) * 0.14 : 1;
+    const interactionScale = (isDragging ? 1.16 : node.isHovered ? 1.07 : 1.0) * bounceScale;
     const totalScale = appearScale * interactionScale;
     const r = (Number(node.radius) || PHYSICS.defaultNodeRadius) * totalScale;
 
     ctx.save();
     ctx.globalAlpha = appearAlpha;
+
+    // 0. Placement feedback ripple ring upon valid rail landing
+    if (node.placementRipple && node.placementRipple.progress < 1) {
+      const rp = node.placementRipple;
+      const ripR = (Number(node.radius) || PHYSICS.defaultNodeRadius) * (1.1 + rp.progress * 1.9);
+      const ripAlpha = Math.max(0, (1 - rp.progress) * 0.72);
+      ctx.beginPath();
+      ctx.arc(rp.x, rp.y, ripR, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(${rgb}, ${ripAlpha.toFixed(3)})`;
+      ctx.lineWidth = 2.2 * (1 - rp.progress * 0.5);
+      ctx.stroke();
+    }
 
     // 1. Clear rail assignment indicator (tether/anchor stem connecting node to its assigned rail)
     if (assignedRail) {
@@ -1058,7 +1585,7 @@
     ctx.fillStyle = halo;
     ctx.fill();
 
-    // 3. Conflict / selection orbital ring
+    // 3. Conflict / selection orbital ring & reticle
     if (isConflict) {
       const alertPulse = 0.55 + 0.45 * Math.sin(stageTime * 9);
       ctx.beginPath();
@@ -1068,7 +1595,19 @@
       ctx.setLineDash([4, 3]);
       ctx.stroke();
       ctx.setLineDash([]);
-    } else if (isHighlighted) {
+    } else if (node.isSelected || isDragging) {
+      ctx.save();
+      ctx.translate(drawX, drawY);
+      ctx.rotate(stageTime * 1.2);
+      ctx.beginPath();
+      ctx.arc(0, 0, r + 6.5, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(${rgb}, 0.84)`;
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([6, 4]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    } else if (node.isHovered) {
       ctx.beginPath();
       ctx.arc(drawX, drawY, r + 5, 0, Math.PI * 2);
       ctx.strokeStyle = `rgba(${rgb}, 0.72)`;
@@ -1186,11 +1725,17 @@
     normalizeCharge,
     computeNodePositionOnRail,
     projectPointOntoRail,
+    clampToGameplayBounds,
     createNode,
     drawNode,
     detectNodeCollision,
     checkChargeConflict,
     validateRailAssignment,
+    validateNodeMove,
+    selectNode,
+    moveNode,
+    releaseNode,
+    animateNodeMovement,
     syncRailNodeAssignments,
     assignNodeToRail,
     updateNodeState,

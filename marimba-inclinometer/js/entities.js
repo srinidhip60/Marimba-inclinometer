@@ -65,6 +65,26 @@
     return Nodes.validateRailAssignment(node, targetRail, allNodes, options);
   }
 
+  function validateNodeMove(node, targetRailOrSpec, allNodes, options) {
+    return Nodes.validateNodeMove(node, targetRailOrSpec, allNodes, options);
+  }
+
+  function selectNode(nodeOrId, allNodes, rails) {
+    return Nodes.selectNode(nodeOrId, allNodes, rails);
+  }
+
+  function moveNode(nodeOrId, target, context) {
+    return Nodes.moveNode(nodeOrId, target, context);
+  }
+
+  function releaseNode(nodeOrId, context) {
+    return Nodes.releaseNode(nodeOrId, context);
+  }
+
+  function animateNodeMovement(nodesOrNode, railsOrMap, deltaTime, settings) {
+    return Nodes.animateNodeMovement(nodesOrNode, railsOrMap, deltaTime, settings);
+  }
+
   function validateNode(node) {
     return Boolean(
       node &&
@@ -252,6 +272,11 @@
     detectNodeCollision,
     checkChargeConflict,
     validateRailAssignment,
+    validateNodeMove,
+    selectNode,
+    moveNode,
+    releaseNode,
+    animateNodeMovement,
     validateNode,
     createCollisionManager,
   };
