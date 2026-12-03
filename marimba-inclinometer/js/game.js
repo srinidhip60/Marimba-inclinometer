@@ -101,6 +101,7 @@
       completionSuccessTimer: 0,
       victoryCelebrationTime: 0,
       levelSelectNotice: "",
+      levelSelectNoticeWarning: false,
       currentLevelConfig: null,
       score: 0,
       pitchAngleDeg: 0,
@@ -169,6 +170,10 @@
     nextLevelLabel: null,
     levelSelectNotice: null,
     levelSelectGrid: null,
+    levelProgressCount: null,
+    levelProgressPercent: null,
+    levelProgressFill: null,
+    levelTotalBestScore: null,
     btnPause: null,
     pauseOverlay: null,
     screens: {},
@@ -233,6 +238,10 @@
     dom.nextLevelLabel = document.getElementById("next-level-label");
     dom.levelSelectNotice = document.getElementById("level-select-notice");
     dom.levelSelectGrid = document.getElementById("level-select-grid");
+    dom.levelProgressCount = document.getElementById("level-progress-count");
+    dom.levelProgressPercent = document.getElementById("level-progress-percent");
+    dom.levelProgressFill = document.getElementById("level-progress-fill");
+    dom.levelTotalBestScore = document.getElementById("level-total-best-score");
     dom.btnPause = document.getElementById("btn-pause");
     dom.pauseOverlay = document.getElementById("pause-overlay");
 
@@ -674,8 +683,11 @@
     if (action === "navigate") {
       const targetScreen = actionEl.getAttribute("data-screen");
       gameState.gameplay.levelSelectNotice = "";
+      gameState.gameplay.levelSelectNoticeWarning = false;
       if (targetScreen === GAME_STATES.GAMEPLAY) {
-        startGameplay(1, { showIntro: true });
+        const nextPlayable =
+          playerState.unlockedLevelIds.find((id) => !playerState.completedLevelIds.includes(id)) || 1;
+        startGameplay(nextPlayable, { showIntro: true });
       } else if (targetScreen && GAME_STATES[targetScreen]) {
         syncLevelSelectUI();
         setGameState(GAME_STATES[targetScreen]);
@@ -685,7 +697,20 @@
 
     if (action === "select-level") {
       const levelId = Number(actionEl.getAttribute("data-level-id")) || 1;
+      if (!playerState.isLevelUnlocked(levelId)) {
+        const prevCode = String(Math.max(1, levelId - 1)).padStart(2, "0");
+        const targetCode = String(levelId).padStart(2, "0");
+        gameState.gameplay.levelSelectNotice =
+          `LEVEL ${targetCode} LOCKED · COMPLETE LEVEL ${prevCode} TO UNLOCK`;
+        gameState.gameplay.levelSelectNoticeWarning = true;
+        syncLevelSelectUI();
+        actionEl.classList.remove("is-denied");
+        void actionEl.offsetWidth;
+        actionEl.classList.add("is-denied");
+        return;
+      }
       gameState.gameplay.levelSelectNotice = "";
+      gameState.gameplay.levelSelectNoticeWarning = false;
       startGameplay(levelId, { showIntro: levelId <= 5 });
       return;
     }
@@ -696,16 +721,17 @@
     }
 
     if (action === "next-level") {
-      if (gameState.gameplay.level === 1) {
+      gameState.gameplay.levelSelectNoticeWarning = false;
+      if (gameState.gameplay.level === 1 && playerState.isLevelUnlocked(2)) {
         gameState.gameplay.levelSelectNotice = "";
         startGameplay(2, { showIntro: true });
-      } else if (gameState.gameplay.level === 2) {
+      } else if (gameState.gameplay.level === 2 && playerState.isLevelUnlocked(3)) {
         gameState.gameplay.levelSelectNotice = "";
         startGameplay(3, { showIntro: true });
-      } else if (gameState.gameplay.level === 3) {
+      } else if (gameState.gameplay.level === 3 && playerState.isLevelUnlocked(4)) {
         gameState.gameplay.levelSelectNotice = "";
         startGameplay(4, { showIntro: true });
-      } else if (gameState.gameplay.level === 4) {
+      } else if (gameState.gameplay.level === 4 && playerState.isLevelUnlocked(5)) {
         gameState.gameplay.levelSelectNotice = "";
         startGameplay(5, { showIntro: true });
       } else {
@@ -895,9 +921,28 @@
   }
 
   function syncLevelSelectUI() {
+    const progress = playerState.getProgressSummary();
+    if (dom.levelProgressCount) {
+      dom.levelProgressCount.textContent =
+        `${progress.completedCount} / ${progress.totalLevels} COMPLETED`;
+    }
+    if (dom.levelProgressPercent) {
+      dom.levelProgressPercent.textContent = `${progress.percent}% PROGRESS`;
+    }
+    if (dom.levelProgressFill) {
+      dom.levelProgressFill.style.width = `${progress.percent}%`;
+    }
+    if (dom.levelTotalBestScore) {
+      dom.levelTotalBestScore.textContent = `TOTAL BEST ${progress.totalBestScore}`;
+    }
+
     if (dom.levelSelectNotice) {
       const notice = gameState.gameplay.levelSelectNotice || "";
       dom.levelSelectNotice.hidden = !notice;
+      dom.levelSelectNotice.classList.toggle(
+        "is-warning",
+        Boolean(gameState.gameplay.levelSelectNoticeWarning)
+      );
       if (notice) {
         dom.levelSelectNotice.textContent = notice;
       }
@@ -912,19 +957,55 @@
       if (!lvl) {
         return;
       }
+      const isUnlocked = playerState.isLevelUnlocked(lvl.id);
+      const isDone = playerState.isLevelCompleted(lvl.id);
+      const bestScore = playerState.getBestScore(lvl.id);
+      const bestStars = playerState.getBestStars(lvl.id);
+      const paddedId = String(lvl.id).padStart(2, "0");
+
       slot.setAttribute("data-level-id", String(lvl.id));
+      slot.setAttribute("aria-disabled", String(!isUnlocked));
+      slot.classList.toggle("is-unlocked", isUnlocked);
+      slot.classList.toggle("is-completed", isDone);
+      slot.classList.toggle("is-locked", !isUnlocked);
+      if (isUnlocked) {
+        slot.classList.remove("is-denied");
+      }
+
       const indexEl = slot.querySelector(".level-index");
+      const statePillEl = slot.querySelector(".level-state-pill");
       const nameEl = slot.querySelector(".level-name");
+      const difficultyEl = slot.querySelector(".level-difficulty");
+      const bestScoreEl = slot.querySelector(".level-best-score");
+      const starsEl = slot.querySelector(".level-stars");
       const statusEl = slot.querySelector(".level-status");
-      const isDone = playerState.completedLevelIds.includes(lvl.id);
+
       if (indexEl) {
-        indexEl.textContent = String(lvl.id).padStart(2, "0");
+        indexEl.textContent = paddedId;
+      }
+      if (statePillEl) {
+        statePillEl.textContent = isDone ? "COMPLETED" : isUnlocked ? "UNLOCKED" : "LOCKED";
       }
       if (nameEl) {
-        nameEl.textContent = lvl.name;
+        nameEl.textContent = `${paddedId} — ${lvl.name.toUpperCase()}`;
+      }
+      if (difficultyEl) {
+        difficultyEl.textContent = lvl.difficulty.name;
+      }
+      if (bestScoreEl) {
+        bestScoreEl.textContent = bestScore > 0 ? `BEST ${bestScore}` : "BEST —";
+      }
+      if (starsEl) {
+        starsEl.textContent = bestStars > 0
+          ? "★".repeat(bestStars) + "☆".repeat(3 - bestStars)
+          : "☆☆☆";
       }
       if (statusEl) {
-        statusEl.textContent = isDone ? `${lvl.difficulty.name} · Cleared` : lvl.difficulty.name;
+        statusEl.textContent = isDone
+          ? "REPLAY AVAILABLE"
+          : isUnlocked
+            ? "READY TO PLAY"
+            : `COMPLETE ${String(Math.max(1, lvl.id - 1)).padStart(2, "0")} TO UNLOCK`;
       }
     });
   }
@@ -1264,8 +1345,20 @@
   }
 
   function startGameplay(levelId, options) {
-    initializeGameplay(levelId, options);
+    const requestedId = Number(levelId) || 1;
+    const opts = options || {};
+    if (!opts.force && !playerState.isLevelUnlocked(requestedId)) {
+      const prevCode = String(Math.max(1, requestedId - 1)).padStart(2, "0");
+      const targetCode = String(requestedId).padStart(2, "0");
+      gameState.gameplay.levelSelectNotice =
+        `LEVEL ${targetCode} LOCKED · COMPLETE LEVEL ${prevCode} TO UNLOCK`;
+      gameState.gameplay.levelSelectNoticeWarning = true;
+      syncLevelSelectUI();
+      return false;
+    }
+    initializeGameplay(requestedId, opts);
     setGameState(GAME_STATES.GAMEPLAY);
+    return true;
   }
 
   function togglePause() {
@@ -2221,6 +2314,14 @@
     setGameState,
     setScreen: setGameState,
     startGameplay,
+    isLevelUnlocked: (levelId) => playerState.isLevelUnlocked(levelId),
+    getProgressSummary: () => playerState.getProgressSummary(),
+    resetProgress: () => {
+      const summary = playerState.resetProgress();
+      syncLevelSelectUI();
+      return summary;
+    },
+    syncLevelSelectUI,
     showLevelIntro,
     dismissLevelIntro,
     togglePause,

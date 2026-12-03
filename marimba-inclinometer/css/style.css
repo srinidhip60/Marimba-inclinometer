@@ -960,7 +960,11 @@ body {
 }
 
 .glass-card--wide {
-  max-width: 720px;
+  max-width: 860px;
+}
+
+.glass-card--levels {
+  gap: 12px;
 }
 
 .card-kicker {
@@ -1025,40 +1029,152 @@ body {
   color: var(--accent-gold);
 }
 
-/* Level Select Placeholder Grid */
+/* Level Select Progression Cards */
+.level-progress-panel {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: rgba(11, 20, 38, 0.72);
+}
+
+.level-progress-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  letter-spacing: 0.14em;
+}
+
+.level-progress-stat {
+  color: var(--accent-teal);
+}
+
+.level-progress-pct {
+  color: var(--text-primary);
+}
+
+.level-progress-score {
+  color: var(--accent-gold);
+}
+
+.level-progress-track {
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(148, 179, 214, 0.14);
+  border: 1px solid rgba(148, 179, 214, 0.16);
+}
+
+.level-progress-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--accent-teal), var(--accent-gold));
+  box-shadow: 0 0 12px rgba(45, 212, 191, 0.45);
+  transition: width 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.level-select-notice.is-warning {
+  border-color: rgba(248, 113, 113, 0.56);
+  background: rgba(54, 18, 28, 0.76);
+  color: #fecaca;
+}
+
 .level-grid {
   width: 100%;
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 10px;
-  margin-top: 4px;
+  margin-top: 2px;
 }
 
 .level-slot {
+  position: relative;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  padding: 14px 10px;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 7px;
+  min-height: 158px;
+  padding: 12px 11px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border-subtle);
-  background: rgba(14, 24, 44, 0.7);
+  background: linear-gradient(165deg, rgba(16, 28, 52, 0.86), rgba(10, 18, 34, 0.86));
   color: inherit;
   font-family: inherit;
-  text-align: center;
+  text-align: left;
   cursor: pointer;
+  animation: levelCardEnter 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
   transition:
     border-color var(--transition-fast),
     background-color var(--transition-fast),
-    transform var(--transition-fast),
-    box-shadow var(--transition-fast);
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity var(--transition-fast);
 }
 
-.level-slot:hover {
-  border-color: var(--border-teal);
-  background: rgba(20, 35, 64, 0.88);
-  transform: translateY(-2px);
-  box-shadow: 0 8px 20px rgba(4, 10, 22, 0.45);
+.level-slot:nth-child(2) { animation-delay: 45ms; }
+.level-slot:nth-child(3) { animation-delay: 90ms; }
+.level-slot:nth-child(4) { animation-delay: 135ms; }
+.level-slot:nth-child(5) { animation-delay: 180ms; }
+
+@keyframes levelCardEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.level-slot.is-unlocked:hover {
+  border-color: var(--accent-teal);
+  background: linear-gradient(165deg, rgba(22, 42, 72, 0.94), rgba(12, 24, 44, 0.94));
+  transform: translateY(-4px);
+  box-shadow: 0 12px 26px rgba(4, 10, 22, 0.55), 0 0 18px rgba(45, 212, 191, 0.16);
+}
+
+.level-slot.is-completed {
+  border-color: rgba(45, 212, 191, 0.48);
+  background: linear-gradient(165deg, rgba(16, 44, 54, 0.88), rgba(11, 22, 40, 0.9));
+}
+
+.level-slot.is-completed:hover {
+  border-color: var(--accent-gold);
+  box-shadow: 0 12px 28px rgba(4, 10, 22, 0.58), 0 0 20px rgba(230, 194, 122, 0.22);
+}
+
+.level-slot.is-locked {
+  opacity: 0.54;
+  border-color: rgba(148, 179, 214, 0.14);
+  background: rgba(9, 16, 30, 0.72);
+  cursor: not-allowed;
+}
+
+.level-slot.is-locked:hover {
+  border-color: rgba(248, 113, 113, 0.36);
+  transform: none;
+  box-shadow: none;
+}
+
+.level-slot.is-denied {
+  animation: cardLockedShake 320ms ease;
+}
+
+@keyframes cardLockedShake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  50% { transform: translateX(4px); }
+  75% { transform: translateX(-2px); }
 }
 
 .level-slot:focus-visible {
@@ -1066,26 +1182,102 @@ body {
   outline-offset: 2px;
 }
 
+.level-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
 .level-index {
   font-family: var(--font-mono);
-  font-size: 0.88rem;
-  font-weight: 600;
+  font-size: 0.92rem;
+  font-weight: 700;
   color: var(--accent-teal);
 }
 
+.level-slot.is-locked .level-index {
+  color: var(--text-muted);
+}
+
+.level-state-pill {
+  font-family: var(--font-mono);
+  font-size: 0.52rem;
+  letter-spacing: 0.1em;
+  padding: 2px 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(45, 212, 191, 0.36);
+  color: var(--accent-teal);
+  background: rgba(16, 44, 52, 0.55);
+}
+
+.level-slot.is-completed .level-state-pill {
+  border-color: rgba(230, 194, 122, 0.58);
+  color: var(--accent-gold);
+  background: rgba(46, 36, 18, 0.65);
+}
+
+.level-slot.is-locked .level-state-pill {
+  border-color: rgba(148, 179, 214, 0.2);
+  color: var(--text-muted);
+  background: rgba(16, 26, 44, 0.5);
+}
+
 .level-name {
-  font-size: 0.76rem;
-  font-weight: 500;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
   color: var(--text-primary);
   line-height: 1.3;
 }
 
-.level-status {
+.level-difficulty {
   font-family: var(--font-mono);
-  font-size: 0.62rem;
+  font-size: 0.58rem;
   letter-spacing: 0.12em;
   color: var(--accent-gold);
-  opacity: 0.85;
+  opacity: 0.88;
+}
+
+.level-slot.is-locked .level-difficulty {
+  color: var(--text-muted);
+}
+
+.level-best-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding-top: 4px;
+  border-top: 1px solid rgba(148, 179, 214, 0.12);
+}
+
+.level-best-score {
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  letter-spacing: 0.08em;
+  color: var(--text-secondary);
+}
+
+.level-stars {
+  font-size: 0.68rem;
+  letter-spacing: 0.06em;
+  color: var(--accent-gold);
+}
+
+.level-status {
+  font-family: var(--font-mono);
+  font-size: 0.55rem;
+  letter-spacing: 0.1em;
+  color: var(--accent-teal);
+}
+
+.level-slot.is-completed .level-status {
+  color: var(--accent-gold);
+}
+
+.level-slot.is-locked .level-status {
+  color: var(--text-muted);
 }
 
 /* How To Play Grid */

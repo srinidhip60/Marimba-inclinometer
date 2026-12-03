@@ -14,6 +14,57 @@
   const DEFAULT_SETTINGS = Config.DEFAULT_SETTINGS;
   const SCORING_CONFIG = Config.SCORING_CONFIG;
   const COMPLETION_STATUSES = Config.COMPLETION_STATUSES;
+  const PROGRESS_STORAGE_KEY =
+    (Config.GAME_CONFIG && Config.GAME_CONFIG.progressStorageKey) ||
+    "marimba_inclinometer_progress_v1";
+
+  function getSafeStorage(customStorage) {
+    if (customStorage && typeof customStorage.getItem === "function") {
+      return customStorage;
+    }
+    try {
+      if (typeof globalThis !== "undefined" && globalThis.localStorage) {
+        return globalThis.localStorage;
+      }
+    } catch (_err) {
+      return null;
+    }
+    return null;
+  }
+
+  function sanitizeLevelIdList(list, totalLevels, includeLevelOne) {
+    const maxId = Math.max(1, Number(totalLevels) || 5);
+    const set = new Set();
+    if (includeLevelOne) {
+      set.add(1);
+    }
+    if (Array.isArray(list)) {
+      list.forEach((raw) => {
+        const num = Number(raw);
+        if (Number.isInteger(num) && num >= 1 && num <= maxId) {
+          set.add(num);
+        }
+      });
+    }
+    return Array.from(set).sort((a, b) => a - b);
+  }
+
+  function sanitizeScoreMap(rawMap, totalLevels, maxVal) {
+    const maxId = Math.max(1, Number(totalLevels) || 5);
+    const out = {};
+    if (!rawMap || typeof rawMap !== "object") {
+      return out;
+    }
+    Object.keys(rawMap).forEach((key) => {
+      const id = Number(key);
+      if (!Number.isInteger(id) || id < 1 || id > maxId) {
+        return;
+      }
+      const val = Math.max(0, Math.round(Number(rawMap[key]) || 0));
+      out[id] = typeof maxVal === "number" ? Math.min(maxVal, val) : val;
+    });
+    return out;
+  }
 
   /**
    * Game settings structure with safe validation and serialization helpers.
@@ -79,10 +130,16 @@
   }
 
   /**
-   * Player state object tracking active level progress, inputs, and session progression.
+   * Player state object tracking active level progress, unlocks, best scores, and localStorage persistence.
    */
-  function createPlayerState(initialLevelId) {
-    return {
+  function createPlayerState(initialLevelId, options) {
+    const opts = options || {};
+    const totalLevels = Math.max(1, Number(Config.GAME_CONFIG.totalLevels) || 5);
+    const persistEnabled = opts.persist !== false;
+    const storageKey = opts.storageKey || PROGRESS_STORAGE_KEY;
+    const storage = persistEnabled ? getSafeStorage(opts.storage) : null;
+
+    const state = {
       currentLevelId: Number(initialLevelId) || 1,
       unlockedLevelIds: [1],
       completedLevelIds: [],
@@ -94,6 +151,133 @@
       bestScores: {},
       bestStars: {},
       status: "IDLE",
+
+      isLevelUnlocked(levelId) {
+        const id = Number(levelId);
+        return this.unlockedLevelIds.includes(id);
+      },
+
+      isLevelCompleted(levelId) {
+        const id = Number(levelId);
+        return this.completedLevelIds.includes(id);
+      },
+
+      getBestScore(levelId) {
+        const id = Number(levelId);
+        return Number(this.bestScores[id]) || 0;
+      },
+
+      getBestStars(levelId) {
+        const id = Number(levelId);
+        return Number(this.bestStars[id]) || 0;
+      },
+
+      getProgressSummary() {
+        const completedCount = this.completedLevelIds.length;
+        const unlockedCount = this.unlockedLevelIds.length;
+        const percent = Math.round((completedCount / totalLevels) * 100);
+        const totalBestScore = Object.values(this.bestScores).reduce(
+          (sum, val) => sum + (Number(val) || 0),
+          0
+        );
+        return {
+          completedCount,
+          unlockedCount,
+          totalLevels,
+          percent,
+          totalBestScore,
+          totalMoves: this.totalMoves,
+        };
+      },
+
+      toProgressJSON() {
+        const summary = this.getProgressSummary();
+        return {
+          version: 1,
+          unlockedLevels: this.unlockedLevelIds.slice(),
+          completedLevels: this.completedLevelIds.slice(),
+          bestScores: { ...this.bestScores },
+          bestStars: { ...this.bestStars },
+          totalMoves: this.totalMoves,
+          totalScore: summary.totalBestScore,
+          totalProgress: summary,
+          updatedAt: Date.now(),
+        };
+      },
+
+      saveProgress() {
+        if (!storage) {
+          return false;
+        }
+        try {
+          storage.setItem(storageKey, JSON.stringify(this.toProgressJSON()));
+          return true;
+        } catch (_err) {
+          return false;
+        }
+      },
+
+      loadProgress() {
+        if (!storage) {
+          return false;
+        }
+        try {
+          const raw = storage.getItem(storageKey);
+          if (!raw) {
+            return false;
+          }
+          const parsed = JSON.parse(raw);
+          if (!parsed || typeof parsed !== "object") {
+            return false;
+          }
+          this.unlockedLevelIds = sanitizeLevelIdList(
+            parsed.unlockedLevels || parsed.unlockedLevelIds,
+            totalLevels,
+            true
+          );
+          this.completedLevelIds = sanitizeLevelIdList(
+            parsed.completedLevels || parsed.completedLevelIds,
+            totalLevels,
+            false
+          );
+          // Guarantee next level stays unlocked for every completed level
+          this.completedLevelIds.forEach((doneId) => {
+            if (doneId + 1 <= totalLevels && !this.unlockedLevelIds.includes(doneId + 1)) {
+              this.unlockedLevelIds.push(doneId + 1);
+            }
+          });
+          this.unlockedLevelIds.sort((a, b) => a - b);
+
+          this.bestScores = sanitizeScoreMap(parsed.bestScores, totalLevels);
+          this.bestStars = sanitizeScoreMap(parsed.bestStars, totalLevels, 3);
+          this.totalMoves = Math.max(0, Math.round(Number(parsed.totalMoves) || 0));
+          this.totalScore = Object.values(this.bestScores).reduce((sum, val) => sum + val, 0);
+          return true;
+        } catch (_err) {
+          return false;
+        }
+      },
+
+      resetProgress() {
+        this.unlockedLevelIds = [1];
+        this.completedLevelIds = [];
+        this.bestScores = {};
+        this.bestStars = {};
+        this.totalMoves = 0;
+        this.totalScore = 0;
+        this.moves = 0;
+        this.currentLevelId = 1;
+        this.status = "IDLE";
+        if (storage) {
+          try {
+            storage.removeItem(storageKey);
+          } catch (_err) {
+            // ignore storage errors
+          }
+        }
+        this.saveProgress();
+        return this.getProgressSummary();
+      },
 
       beginLevel(levelId) {
         this.currentLevelId = Number(levelId) || this.currentLevelId || 1;
@@ -117,6 +301,7 @@
       recordMove() {
         this.moves += 1;
         this.totalMoves += 1;
+        this.saveProgress();
         return this.moves;
       },
 
@@ -125,14 +310,19 @@
         const safeScore = Math.max(0, Math.round(Number(score) || 0));
         const safeStars = Math.max(0, Math.min(3, Math.round(Number(stars) || 0)));
 
+        if (!this.unlockedLevelIds.includes(id)) {
+          this.unlockedLevelIds.push(id);
+        }
         if (!this.completedLevelIds.includes(id)) {
           this.completedLevelIds.push(id);
         }
+        this.completedLevelIds.sort((a, b) => a - b);
 
         const nextId = id + 1;
-        if (nextId <= Config.GAME_CONFIG.totalLevels && !this.unlockedLevelIds.includes(nextId)) {
+        if (nextId <= totalLevels && !this.unlockedLevelIds.includes(nextId)) {
           this.unlockedLevelIds.push(nextId);
         }
+        this.unlockedLevelIds.sort((a, b) => a - b);
 
         const prevBest = this.bestScores[id] || 0;
         if (safeScore > prevBest) {
@@ -145,8 +335,18 @@
 
         this.totalScore = Object.values(this.bestScores).reduce((sum, val) => sum + val, 0);
         this.status = "COMPLETED";
+        this.saveProgress();
       },
     };
+
+    if (persistEnabled) {
+      const loaded = state.loadProgress();
+      if (!loaded) {
+        state.saveProgress();
+      }
+    }
+
+    return state;
   }
 
   /**

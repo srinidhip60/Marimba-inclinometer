@@ -251,46 +251,98 @@
             <span class="topbar-spacer" aria-hidden="true"></span>
           </div>
 
-          <div class="glass-card glass-card--wide">
+          <div class="glass-card glass-card--wide glass-card--levels">
             <span class="card-kicker">LEVEL DIRECTORY</span>
             <h2 id="levels-heading" class="card-title">Acoustic Chambers</h2>
             <p id="level-select-copy" class="card-copy">
-              Five configured percussion amphitheaters from Beginner Balance to the Grand Amphitheater.
+              Complete each acoustic chamber to unlock the next performance. All progress is saved automatically.
             </p>
+
+            <div id="level-progress-panel" class="level-progress-panel" aria-label="Campaign Progress">
+              <div class="level-progress-meta">
+                <span id="level-progress-count" class="level-progress-stat">0 / 5 COMPLETED</span>
+                <span id="level-progress-percent" class="level-progress-pct">0% PROGRESS</span>
+                <span id="level-total-best-score" class="level-progress-score">TOTAL BEST 0</span>
+              </div>
+              <div class="level-progress-track" aria-hidden="true">
+                <div id="level-progress-fill" class="level-progress-fill" style="width: 0%;"></div>
+              </div>
+            </div>
+
             <div id="level-select-notice" class="level-select-notice" hidden>
-              LEVEL 01 COMPLETED &middot; LEVEL 02 COMING IN NEXT PHASE
+              LEVEL LOCKED
             </div>
 
             <div id="level-select-grid" class="level-grid" role="list" aria-label="Configured levels">
-              <button type="button" class="level-slot" role="listitem" data-action="select-level" data-level-id="1">
-                <span class="level-index">01</span>
-                <span class="level-name">Beginner Balance</span>
-                <span class="level-status">Beginner</span>
+              <button type="button" class="level-slot is-unlocked" role="listitem" data-action="select-level" data-level-id="1">
+                <span class="level-card-top">
+                  <span class="level-index">01</span>
+                  <span class="level-state-pill">UNLOCKED</span>
+                </span>
+                <span class="level-name">01 &mdash; BEGINNER BALANCE</span>
+                <span class="level-difficulty">Easy</span>
+                <span class="level-best-row">
+                  <span class="level-best-score">BEST &mdash;</span>
+                  <span class="level-stars" aria-hidden="true">&star;&star;&star;</span>
+                </span>
+                <span class="level-status">READY TO PLAY</span>
               </button>
-              <button type="button" class="level-slot" role="listitem" data-action="select-level" data-level-id="2">
-                <span class="level-index">02</span>
-                <span class="level-name">Steep Switchbacks</span>
-                <span class="level-status">Easy&ndash;Medium</span>
+              <button type="button" class="level-slot is-locked" role="listitem" data-action="select-level" data-level-id="2" aria-disabled="true">
+                <span class="level-card-top">
+                  <span class="level-index">02</span>
+                  <span class="level-state-pill">LOCKED</span>
+                </span>
+                <span class="level-name">02 &mdash; STEEP SWITCHBACKS</span>
+                <span class="level-difficulty">Easy&ndash;Medium</span>
+                <span class="level-best-row">
+                  <span class="level-best-score">BEST &mdash;</span>
+                  <span class="level-stars" aria-hidden="true">&star;&star;&star;</span>
+                </span>
+                <span class="level-status">COMPLETE 01 TO UNLOCK</span>
               </button>
-              <button type="button" class="level-slot" role="listitem" data-action="select-level" data-level-id="3">
-                <span class="level-index">03</span>
-                <span class="level-name">Charged Node Challenge</span>
-                <span class="level-status">Medium</span>
+              <button type="button" class="level-slot is-locked" role="listitem" data-action="select-level" data-level-id="3" aria-disabled="true">
+                <span class="level-card-top">
+                  <span class="level-index">03</span>
+                  <span class="level-state-pill">LOCKED</span>
+                </span>
+                <span class="level-name">03 &mdash; CHARGED NODE CHALLENGE</span>
+                <span class="level-difficulty">Medium</span>
+                <span class="level-best-row">
+                  <span class="level-best-score">BEST &mdash;</span>
+                  <span class="level-stars" aria-hidden="true">&star;&star;&star;</span>
+                </span>
+                <span class="level-status">COMPLETE 02 TO UNLOCK</span>
               </button>
-              <button type="button" class="level-slot" role="listitem" data-action="select-level" data-level-id="4">
-                <span class="level-index">04</span>
-                <span class="level-name">Acoustic Timing</span>
-                <span class="level-status">Hard</span>
+              <button type="button" class="level-slot is-locked" role="listitem" data-action="select-level" data-level-id="4" aria-disabled="true">
+                <span class="level-card-top">
+                  <span class="level-index">04</span>
+                  <span class="level-state-pill">LOCKED</span>
+                </span>
+                <span class="level-name">04 &mdash; ACOUSTIC TIMING</span>
+                <span class="level-difficulty">Hard</span>
+                <span class="level-best-row">
+                  <span class="level-best-score">BEST &mdash;</span>
+                  <span class="level-stars" aria-hidden="true">&star;&star;&star;</span>
+                </span>
+                <span class="level-status">COMPLETE 03 TO UNLOCK</span>
               </button>
-              <button type="button" class="level-slot" role="listitem" data-action="select-level" data-level-id="5">
-                <span class="level-index">05</span>
-                <span class="level-name">Grand Amphitheater</span>
-                <span class="level-status">Expert</span>
+              <button type="button" class="level-slot is-locked" role="listitem" data-action="select-level" data-level-id="5" aria-disabled="true">
+                <span class="level-card-top">
+                  <span class="level-index">05</span>
+                  <span class="level-state-pill">LOCKED</span>
+                </span>
+                <span class="level-name">05 &mdash; GRAND AMPHITHEATER</span>
+                <span class="level-difficulty">Expert</span>
+                <span class="level-best-row">
+                  <span class="level-best-score">BEST &mdash;</span>
+                  <span class="level-stars" aria-hidden="true">&star;&star;&star;</span>
+                </span>
+                <span class="level-status">COMPLETE 04 TO UNLOCK</span>
               </button>
             </div>
 
             <div class="card-actions">
-              <button type="button" class="btn btn-small" data-action="navigate" data-screen="MENU">
+              <button type="button" id="btn-level-select-back" class="btn btn-small" data-action="navigate" data-screen="MENU">
                 <span class="btn-label">BACK TO MENU</span>
                 <span class="btn-accent" aria-hidden="true"></span>
               </button>
