@@ -23,6 +23,7 @@
               </div>
               <h1 id="game-title" class="game-title">MARIMBA INCLINOMETER</h1>
               <p class="game-subtitle">Balance the rhythm. Master the rails.</p>
+              <span id="menu-progress-badge" class="menu-progress-badge">CAMPAIGN 0/5 · READY TO PERFORM</span>
             </div>
 
             <nav class="menu-nav" aria-label="Main Menu">
@@ -45,7 +46,7 @@
             </nav>
 
             <footer class="menu-footer">
-              <span>PHASE 1 &middot; FOUNDATION</span>
+              <span>ACOUSTIC EDITION &middot; RELEASE v1.0</span>
             </footer>
           </div>
         </section>
@@ -490,28 +491,46 @@
             <span class="topbar-spacer" aria-hidden="true"></span>
           </div>
 
-          <div class="glass-card glass-card--wide">
-            <span class="card-kicker">HOW TO PLAY</span>
-            <h2 id="howto-heading" class="card-title">Principles of the Inclinometer</h2>
-            <div class="guide-grid">
+          <div class="glass-card glass-card--wide glass-card--howto">
+            <span class="card-kicker">HOW TO PLAY &amp; CREDITS</span>
+            <h2 id="howto-heading" class="card-title">Principles of the Amphitheater</h2>
+            <div class="guide-grid guide-grid--five">
               <article class="guide-item">
                 <span class="guide-num">01</span>
-                <h3>Tilt Switchback Rails</h3>
-                <p>Adjust mallet-pitch angles to guide harmonic loads smoothly across stepped marimba rails.</p>
+                <h3>Inclinometer Control</h3>
+                <p>Use <strong>A / D</strong>, <strong>Left / Right</strong>, scroll wheel, or drag the golden dial to tilt rails.</p>
               </article>
               <article class="guide-item">
                 <span class="guide-num">02</span>
-                <h3>Separate Like Charges</h3>
-                <p>Prevent identically charged nodes from occupying the same rail simultaneously to avoid resonance overload.</p>
+                <h3>Load Balancing</h3>
+                <p>Position weights evenly across each rail pivot and stay within safe rail capacities.</p>
               </article>
               <article class="guide-item">
                 <span class="guide-num">03</span>
-                <h3>Respect Off-Beat Dampeners</h3>
-                <p>Time your rail adjustments around rhythmic acoustic dampeners pulsing through the amphitheater.</p>
+                <h3>Charged Node Rules</h3>
+                <p>Drag <strong>Teal (+)</strong> and <strong>Gold (&minus;)</strong> nodes; identical charges can never share a rail.</p>
+              </article>
+              <article class="guide-item">
+                <span class="guide-num">04</span>
+                <h3>Dampener Timing</h3>
+                <p>Make pitch adjustments inside the glowing off-beat window to boost rhythm accuracy.</p>
+              </article>
+              <article class="guide-item">
+                <span class="guide-num">05</span>
+                <h3>Level Objectives</h3>
+                <p>Meet charge, balance, stability, tilt, and timing targets, then hold equilibrium to win.</p>
               </article>
             </div>
+
+            <div class="credits-band" aria-label="Game Credits">
+              <span class="credits-kicker">CREDITS</span>
+              <p class="credits-copy">
+                <strong>MARIMBA INCLINOMETER</strong> v1.0 &bull; Original Interactive Concept, Canvas 2D Engine, Physics Simulation &amp; Procedural Web Audio Synthesis by the <strong>Marimba Inclinometer Studio Team</strong>.
+              </p>
+            </div>
+
             <div class="card-actions">
-              <button type="button" class="btn btn-small" data-action="navigate" data-screen="MENU">
+              <button type="button" id="btn-howto-back" class="btn btn-small" data-action="navigate" data-screen="MENU">
                 <span class="btn-label">BACK TO MENU</span>
                 <span class="btn-accent" aria-hidden="true"></span>
               </button>

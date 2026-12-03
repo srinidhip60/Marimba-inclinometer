@@ -953,6 +953,18 @@ body {
   color: var(--text-secondary);
 }
 
+.menu-progress-badge {
+  margin-top: 2px;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.16em;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(45, 212, 191, 0.34);
+  background: rgba(12, 26, 46, 0.72);
+  color: var(--accent-teal);
+}
+
 /* Menu Navigation Buttons — clean, refined, compact */
 .menu-nav {
   width: 100%;
@@ -1454,41 +1466,83 @@ body {
 }
 
 /* How To Play Grid */
+.glass-card--howto {
+  gap: 10px;
+}
+
 .guide-grid {
   width: 100%;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
+  gap: 10px;
   text-align: left;
+}
+
+.guide-grid--five {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
 }
 
 .guide-item {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 14px;
+  gap: 5px;
+  padding: 10px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border-subtle);
-  background: rgba(14, 24, 44, 0.66);
+  background: rgba(14, 24, 44, 0.68);
 }
 
 .guide-num {
   font-family: var(--font-mono);
-  font-size: 0.7rem;
+  font-size: 0.66rem;
   letter-spacing: 0.16em;
   color: var(--accent-gold);
 }
 
 .guide-item h3 {
-  font-size: 0.86rem;
+  font-size: 0.76rem;
   font-weight: 600;
   color: var(--text-primary);
 }
 
 .guide-item p {
-  font-size: 0.78rem;
-  line-height: 1.5;
+  font-size: 0.69rem;
+  line-height: 1.42;
   color: var(--text-secondary);
+}
+
+.guide-item p strong {
+  color: var(--text-primary);
+}
+
+.credits-band {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 9px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(230, 194, 122, 0.24);
+  background: rgba(12, 22, 42, 0.72);
+}
+
+.credits-kicker {
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  letter-spacing: 0.2em;
+  color: var(--accent-gold);
+}
+
+.credits-copy {
+  font-size: 0.72rem;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+.credits-copy strong {
+  color: var(--text-primary);
 }
 
 /* Settings */
@@ -1628,11 +1682,12 @@ body {
 }
 
 @media (max-width: 720px) {
-  .level-grid {
+  .level-grid,
+  .guide-grid--five {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  .guide-grid {
+  .guide-grid:not(.guide-grid--five) {
     grid-template-columns: 1fr;
   }
 }

@@ -240,6 +240,7 @@
     levelProgressPercent: null,
     levelProgressFill: null,
     levelTotalBestScore: null,
+    menuProgressBadge: null,
     btnPause: null,
     pauseOverlay: null,
     confirmRestartOverlay: null,
@@ -364,6 +365,7 @@
     dom.levelProgressPercent = document.getElementById("level-progress-percent");
     dom.levelProgressFill = document.getElementById("level-progress-fill");
     dom.levelTotalBestScore = document.getElementById("level-total-best-score");
+    dom.menuProgressBadge = document.getElementById("menu-progress-badge");
     dom.btnPause = document.getElementById("btn-pause");
     dom.pauseOverlay = document.getElementById("pause-overlay");
     dom.confirmRestartOverlay = document.getElementById("confirm-restart-overlay");
@@ -1179,6 +1181,14 @@
 
   function syncLevelSelectUI() {
     const progress = playerState.getProgressSummary();
+    if (dom.menuProgressBadge) {
+      dom.menuProgressBadge.textContent =
+        progress.completedCount === progress.totalLevels
+          ? `GRAND AMPHITHEATER MASTERED · ${progress.completedCount}/${progress.totalLevels} · BEST ${progress.totalBestScore}`
+          : progress.completedCount > 0
+            ? `CAMPAIGN ${progress.completedCount}/${progress.totalLevels} CLEARED · ${progress.percent}%`
+            : `CAMPAIGN ${progress.completedCount}/${progress.totalLevels} · READY TO PERFORM`;
+    }
     if (dom.levelProgressCount) {
       dom.levelProgressCount.textContent =
         `${progress.completedCount} / ${progress.totalLevels} COMPLETED`;
