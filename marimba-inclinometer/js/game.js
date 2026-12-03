@@ -145,6 +145,7 @@
     introKicker: null,
     introHeading: null,
     introSubtitle: null,
+    introObjectives: null,
     levelCompleteOverlay: null,
     completeSubtitle: null,
     completeStars: null,
@@ -197,6 +198,7 @@
     dom.introKicker = document.getElementById("intro-kicker");
     dom.introHeading = document.getElementById("intro-heading");
     dom.introSubtitle = document.getElementById("intro-subtitle");
+    dom.introObjectives = document.getElementById("intro-objectives");
     dom.levelCompleteOverlay = document.getElementById("level-complete-overlay");
     dom.completeSubtitle = document.getElementById("complete-subtitle");
     dom.completeStars = document.getElementById("complete-stars");
@@ -455,15 +457,31 @@
     return moveNode(node, targetRail, { targetT });
   }
 
+  function renderIntroMetadata(cfg) {
+    if (!cfg) {
+      return;
+    }
+    if (dom.introKicker) {
+      dom.introKicker.textContent = `${cfg.code} · ${(cfg.difficulty && cfg.difficulty.name ? cfg.difficulty.name : "EASY").toUpperCase()}`;
+    }
+    if (dom.introHeading) {
+      dom.introHeading.textContent = cfg.name.toUpperCase();
+    }
+    if (dom.introSubtitle) {
+      dom.introSubtitle.textContent = cfg.subtitle;
+    }
+    if (dom.introObjectives && Array.isArray(cfg.objectives) && cfg.objectives.length > 0) {
+      dom.introObjectives.innerHTML = cfg.objectives
+        .map((line) => `<li>${line}</li>`)
+        .join("");
+    }
+  }
+
   function showLevelIntro(levelId) {
     const targetId = levelId != null ? Number(levelId) : gameState.gameplay.level;
     const cfg = levelManager.getLevelById(targetId) || gameState.gameplay.currentLevelConfig;
     gameState.gameplay.introActive = true;
-    if (cfg && dom.introKicker && dom.introHeading && dom.introSubtitle) {
-      dom.introKicker.textContent = `${cfg.code} · ${(cfg.difficulty && cfg.difficulty.name ? cfg.difficulty.name : "EASY").toUpperCase()}`;
-      dom.introHeading.textContent = cfg.name.toUpperCase();
-      dom.introSubtitle.textContent = cfg.subtitle;
-    }
+    renderIntroMetadata(cfg);
     syncGameplayControlsUI();
   }
 
@@ -631,7 +649,7 @@
     if (action === "select-level") {
       const levelId = Number(actionEl.getAttribute("data-level-id")) || 1;
       gameState.gameplay.levelSelectNotice = "";
-      startGameplay(levelId, { showIntro: levelId === 1 });
+      startGameplay(levelId, { showIntro: levelId <= 2 });
       return;
     }
 
@@ -641,10 +659,15 @@
     }
 
     if (action === "next-level") {
-      gameState.gameplay.levelSelectNotice =
-        "LEVEL 01 COMPLETED · LEVEL 02 COMING IN NEXT PHASE";
-      syncLevelSelectUI();
-      setGameState(GAME_STATES.LEVEL_SELECT);
+      if (gameState.gameplay.level === 1) {
+        gameState.gameplay.levelSelectNotice = "";
+        startGameplay(2, { showIntro: true });
+      } else {
+        gameState.gameplay.levelSelectNotice =
+          "LEVEL 02 COMPLETED · LEVEL 03 COMING IN NEXT PHASE";
+        syncLevelSelectUI();
+        setGameState(GAME_STATES.LEVEL_SELECT);
+      }
       return;
     }
 
@@ -967,12 +990,16 @@
 
     const target = gameState.gameplay.targetBalance || {};
     const minBalance = (target.targetPercent || 100) - (target.tolerancePercent || 10);
+    const minPerRail = Number(target.minPerRailBalance) || 0;
     const reqMoves = Number(target.requiredNodeMoves) || 0;
     const reqTilts = Number(target.requiredInclinometerAdjustments) || 0;
     const reqHold = Number(levelCompletion.requiredHoldSec) || 1.5;
     const holdSec = Math.min(reqHold, Number(levelCompletion.balanceHoldElapsed) || 0);
     const chargesOk = !gameState.gameplay.hasChargeConflict && !isOverloaded;
-    const balanceOk = gameState.gameplay.balance >= minBalance;
+    const allRailsOk =
+      !minPerRail ||
+      gameState.gameplay.rails.every((r) => (Number(r.balancePercent) || 0) >= minPerRail);
+    const balanceOk = gameState.gameplay.balance >= minBalance && allRailsOk;
     const movesOk = gameState.gameplay.moves >= reqMoves;
     const tiltsOk = gameState.gameplay.inclinometerAdjustments >= reqTilts;
 
@@ -985,13 +1012,20 @@
       dom.liveBalanceLabel.textContent = `${gameState.gameplay.balance}% / ${minBalance}%`;
     }
     if (dom.objCharges) {
-      dom.objCharges.textContent = chargesOk ? "CHARGES VALID" : "FIX CONFLICT";
+      dom.objCharges.textContent = gameState.gameplay.hasChargeConflict
+        ? "FIX CONFLICT"
+        : isOverloaded
+          ? "OVERLOADED"
+          : "CHARGES VALID";
       dom.objCharges.classList.toggle("is-done", chargesOk);
       dom.objCharges.classList.toggle("is-alert", !chargesOk);
     }
     if (dom.objBalance) {
-      dom.objBalance.textContent = `BALANCE ≥${minBalance}%`;
-      dom.objBalance.classList.toggle("is-done", balanceOk);
+      dom.objBalance.textContent = minPerRail
+        ? `ALL RAILS ≥${minBalance}%`
+        : `BALANCE ≥${minBalance}%`;
+      dom.objBalance.classList.toggle("is-done", balanceOk && movesOk);
+      dom.objBalance.classList.toggle("is-alert", isOverloaded);
     }
     if (dom.objTilts) {
       const shownTilts = Math.min(reqTilts, gameState.gameplay.inclinometerAdjustments);
@@ -1095,10 +1129,8 @@
     gameState.gameplay.rails = runtime.rails;
     gameState.gameplay.nodes = runtime.nodes;
 
-    if (opts.showIntro && dom.introKicker && dom.introHeading && dom.introSubtitle) {
-      dom.introKicker.textContent = `${runtime.levelCode} · ${(runtime.difficulty && runtime.difficulty.name ? runtime.difficulty.name : "EASY").toUpperCase()}`;
-      dom.introHeading.textContent = runtime.levelName.toUpperCase();
-      dom.introSubtitle.textContent = runtime.config.subtitle;
+    if (opts.showIntro) {
+      renderIntroMetadata(runtime.config);
     }
 
     resetInclinometer();
@@ -1456,10 +1488,15 @@
       if (!gameState.gameplay.introActive && !levelCompletion.isCompleted) {
         const target = gameState.gameplay.targetBalance || {};
         const minBalance = (target.targetPercent || 100) - (target.tolerancePercent || 10);
+        const minPerRail = Number(target.minPerRailBalance) || 0;
+        const allRailsOk =
+          !minPerRail ||
+          gameState.gameplay.rails.every((r) => (Number(r.balancePercent) || 0) >= minPerRail);
         const reqMoves = Number(target.requiredNodeMoves) || 0;
         const reqTilts = Number(target.requiredInclinometerAdjustments) || 0;
         const readyForHold =
           gameState.gameplay.balance >= minBalance &&
+          allRailsOk &&
           !gameState.gameplay.isOverloaded &&
           !gameState.gameplay.hasChargeConflict &&
           gameState.gameplay.moves >= reqMoves &&

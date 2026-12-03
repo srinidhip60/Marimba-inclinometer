@@ -832,6 +832,7 @@
     }
 
     const oldRailId = node.assignedRail || node.railId;
+    const prevT = Number(node.t) || 0;
     node.railId = targetRail.id;
     node.assignedRail = targetRail.id;
     node.railIndex = typeof targetRail.index === "number" ? targetRail.index : node.railIndex;
@@ -868,6 +869,7 @@
       committed: true,
       rejected: false,
       changedRail: oldRailId !== targetRail.id,
+      movedAlongRail: oldRailId === targetRail.id && Math.abs(node.t - prevT) > 0.04,
       validation,
     };
   }
@@ -1171,6 +1173,7 @@
       committed: result.committed,
       rejected: !result.committed,
       changedRail: oldRailId !== targetRail.id,
+      movedAlongRail: Boolean(result.movedAlongRail),
       node,
       validation: result.validation,
     };
