@@ -212,7 +212,7 @@
 
   const GAME_CONFIG = Object.freeze({
     title: "MARIMBA INCLINOMETER",
-    phase: 10,
+    phase: 11,
     totalLevels: 5,
     stage: Object.freeze({
       logicalWidth: LOGICAL_WIDTH,

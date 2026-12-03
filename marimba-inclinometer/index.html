@@ -97,6 +97,23 @@
           </header>
 
           <div class="gameplay-stage-spacer">
+            <div id="objective-strip" class="objective-strip" aria-label="Level Objectives and Balance Progress">
+              <div class="balance-meter-wrap">
+                <span class="objective-kicker">LIVE BALANCE</span>
+                <div class="balance-bar-track" aria-hidden="true">
+                  <div id="live-balance-fill" class="balance-bar-fill" style="width: 81%;"></div>
+                </div>
+                <span id="live-balance-label" class="objective-value">81% / 90%</span>
+              </div>
+
+              <div class="objective-pills">
+                <span id="obj-charges" class="obj-pill is-done">CHARGES VALID</span>
+                <span id="obj-balance" class="obj-pill">BALANCE &ge;90%</span>
+                <span id="obj-tilts" class="obj-pill">TILTS 0/2</span>
+                <span id="obj-hold" class="obj-pill">HOLD 0.0/1.5s</span>
+              </div>
+            </div>
+
             <div class="stage-alert-stack">
               <div id="charge-conflict-warning" class="overload-banner conflict-banner" role="alert" aria-live="assertive" hidden>
                 <span class="overload-dot" aria-hidden="true"></span>
@@ -111,6 +128,68 @@
               <div id="overload-warning" class="overload-banner" role="status" aria-live="polite" hidden>
                 <span class="overload-dot" aria-hidden="true"></span>
                 <span id="overload-warning-text">OVERLOAD WARNING · REDUCE RAIL INCLINATION</span>
+              </div>
+            </div>
+
+            <div id="level-intro-overlay" class="intro-overlay" hidden>
+              <div class="glass-card glass-card--intro" role="dialog" aria-modal="false" aria-labelledby="intro-heading">
+                <span id="intro-kicker" class="card-kicker">LEVEL 01 &middot; EASY</span>
+                <h2 id="intro-heading" class="card-title">BEGINNER BALANCE</h2>
+                <p id="intro-subtitle" class="card-copy">
+                  One simple switchback of three marimba rails and two charged nodes. Balance the load and sync tilts with the slow off-beat pulse.
+                </p>
+                <ul class="intro-objectives" aria-label="Level Objectives">
+                  <li>Drag the <strong>Teal (+)</strong> and <strong>Gold (&minus;)</strong> nodes toward rail centers or share a rail within capacity (3.0 max).</li>
+                  <li>Keep identical charges separated &mdash; never place same-charge nodes on the same rail.</li>
+                  <li>Complete <strong>2 inclinometer adjustments</strong> (A/D, Arrows, or dial) during the teal off-beat window and hold <strong>&ge;90% balance</strong>.</li>
+                </ul>
+                <div class="intro-actions">
+                  <button type="button" id="btn-begin-level" class="btn btn-primary btn-small" data-action="dismiss-intro">
+                    <span class="btn-label">BEGIN LEVEL</span>
+                    <span class="btn-accent" aria-hidden="true"></span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div id="level-complete-overlay" class="complete-overlay" hidden>
+              <div class="glass-card glass-card--complete" role="dialog" aria-modal="false" aria-labelledby="complete-heading">
+                <span class="card-kicker">HARMONIC EQUILIBRIUM ACHIEVED</span>
+                <h2 id="complete-heading" class="card-title">LEVEL COMPLETED</h2>
+                <p id="complete-subtitle" class="card-copy">LEVEL 01 &mdash; BEGINNER BALANCE</p>
+                <div id="complete-stars" class="complete-stars" aria-label="Star rating">&starf;&starf;&starf;</div>
+                <div class="complete-metrics">
+                  <div class="complete-metric">
+                    <span class="stat-label">BALANCE</span>
+                    <span id="complete-balance" class="stat-value">100%</span>
+                  </div>
+                  <div class="complete-metric">
+                    <span class="stat-label">MOVES</span>
+                    <span id="complete-moves" class="stat-value">2</span>
+                  </div>
+                  <div class="complete-metric">
+                    <span class="stat-label">ACCURACY</span>
+                    <span id="complete-accuracy" class="stat-value">100%</span>
+                  </div>
+                  <div class="complete-metric">
+                    <span class="stat-label">SCORE</span>
+                    <span id="complete-score" class="stat-value">1500</span>
+                  </div>
+                </div>
+                <div class="complete-actions">
+                  <button type="button" id="btn-next-level" class="btn btn-primary btn-small" data-action="next-level">
+                    <span class="btn-label">NEXT LEVEL</span>
+                    <span class="btn-accent" aria-hidden="true"></span>
+                  </button>
+                  <button type="button" class="btn btn-small" data-action="restart-gameplay">
+                    <span class="btn-label">REPLAY</span>
+                    <span class="btn-accent" aria-hidden="true"></span>
+                  </button>
+                  <button type="button" class="btn btn-small" data-action="navigate" data-screen="MENU">
+                    <span class="btn-label">MAIN MENU</span>
+                    <span class="btn-accent" aria-hidden="true"></span>
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -162,9 +241,12 @@
           <div class="glass-card glass-card--wide">
             <span class="card-kicker">LEVEL DIRECTORY</span>
             <h2 id="levels-heading" class="card-title">Acoustic Chambers</h2>
-            <p class="card-copy">
+            <p id="level-select-copy" class="card-copy">
               Five configured percussion amphitheaters from Beginner Balance to the Grand Amphitheater.
             </p>
+            <div id="level-select-notice" class="level-select-notice" hidden>
+              LEVEL 01 COMPLETED &middot; LEVEL 02 COMING IN NEXT PHASE
+            </div>
 
             <div id="level-select-grid" class="level-grid" role="list" aria-label="Configured levels">
               <button type="button" class="level-slot" role="listitem" data-action="select-level" data-level-id="1">

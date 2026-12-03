@@ -92,6 +92,13 @@
       selectedNodeId: null,
       hoveredNodeId: null,
       moves: 0,
+      inclinometerAdjustments: 0,
+      requiredInclinometerAdjustments: 0,
+      requiredNodeMoves: 0,
+      introActive: false,
+      completionSuccessTimer: 0,
+      levelSelectNotice: "",
+      currentLevelConfig: null,
       score: 0,
       pitchAngleDeg: 0,
       rhythmStatus: "READY",
@@ -128,6 +135,24 @@
     chargeConflictWarningText: null,
     rhythmWarning: null,
     rhythmWarningText: null,
+    liveBalanceFill: null,
+    liveBalanceLabel: null,
+    objCharges: null,
+    objBalance: null,
+    objTilts: null,
+    objHold: null,
+    levelIntroOverlay: null,
+    introKicker: null,
+    introHeading: null,
+    introSubtitle: null,
+    levelCompleteOverlay: null,
+    completeSubtitle: null,
+    completeStars: null,
+    completeBalance: null,
+    completeMoves: null,
+    completeAccuracy: null,
+    completeScore: null,
+    levelSelectNotice: null,
     levelSelectGrid: null,
     btnPause: null,
     pauseOverlay: null,
@@ -135,6 +160,7 @@
   };
 
   let listenersBound = false;
+  let inclinometerDragStartDeg = null;
 
   function cacheDomReferences() {
     dom.appShell = document.getElementById("app");
@@ -161,6 +187,24 @@
     dom.chargeConflictWarningText = document.getElementById("charge-conflict-warning-text");
     dom.rhythmWarning = document.getElementById("rhythm-warning");
     dom.rhythmWarningText = document.getElementById("rhythm-warning-text");
+    dom.liveBalanceFill = document.getElementById("live-balance-fill");
+    dom.liveBalanceLabel = document.getElementById("live-balance-label");
+    dom.objCharges = document.getElementById("obj-charges");
+    dom.objBalance = document.getElementById("obj-balance");
+    dom.objTilts = document.getElementById("obj-tilts");
+    dom.objHold = document.getElementById("obj-hold");
+    dom.levelIntroOverlay = document.getElementById("level-intro-overlay");
+    dom.introKicker = document.getElementById("intro-kicker");
+    dom.introHeading = document.getElementById("intro-heading");
+    dom.introSubtitle = document.getElementById("intro-subtitle");
+    dom.levelCompleteOverlay = document.getElementById("level-complete-overlay");
+    dom.completeSubtitle = document.getElementById("complete-subtitle");
+    dom.completeStars = document.getElementById("complete-stars");
+    dom.completeBalance = document.getElementById("complete-balance");
+    dom.completeMoves = document.getElementById("complete-moves");
+    dom.completeAccuracy = document.getElementById("complete-accuracy");
+    dom.completeScore = document.getElementById("complete-score");
+    dom.levelSelectNotice = document.getElementById("level-select-notice");
     dom.levelSelectGrid = document.getElementById("level-select-grid");
     dom.btnPause = document.getElementById("btn-pause");
     dom.pauseOverlay = document.getElementById("pause-overlay");
@@ -411,8 +455,37 @@
     return moveNode(node, targetRail, { targetT });
   }
 
+  function showLevelIntro(levelId) {
+    const targetId = levelId != null ? Number(levelId) : gameState.gameplay.level;
+    const cfg = levelManager.getLevelById(targetId) || gameState.gameplay.currentLevelConfig;
+    gameState.gameplay.introActive = true;
+    if (cfg && dom.introKicker && dom.introHeading && dom.introSubtitle) {
+      dom.introKicker.textContent = `${cfg.code} · ${(cfg.difficulty && cfg.difficulty.name ? cfg.difficulty.name : "EASY").toUpperCase()}`;
+      dom.introHeading.textContent = cfg.name.toUpperCase();
+      dom.introSubtitle.textContent = cfg.subtitle;
+    }
+    syncGameplayControlsUI();
+  }
+
+  function dismissLevelIntro() {
+    if (!gameState.gameplay.introActive) {
+      return;
+    }
+    gameState.gameplay.introActive = false;
+    syncGameplayControlsUI();
+  }
+
+  function recordInclinometerAdjustment() {
+    dismissLevelIntro();
+    gameState.gameplay.inclinometerAdjustments += 1;
+    syncGameplayControlsUI();
+  }
+
   function handleCanvasPointerDown(event) {
     if (event.button !== 0 || gameState.currentState !== GAME_STATES.GAMEPLAY) {
+      return;
+    }
+    if (levelCompletion.isCompleted) {
       return;
     }
     const pt = toLogicalCanvasPoint(event);
@@ -425,6 +498,7 @@
 
     const hitNode = Nodes.findNodeAtPoint(gameState.gameplay.nodes, pt.x, pt.y, 10);
     if (hitNode && !hitNode.isLocked) {
+      dismissLevelIntro();
       selectNode(hitNode.id);
       gameState.gameplay.draggedNodeId = hitNode.id;
       moveNode(hitNode, { x: pt.x, y: pt.y }, { immediate: true });
@@ -432,12 +506,17 @@
       return;
     }
 
+    const onDial = Inclinometer.isPointOnInclinometer(inclinometer, pt.x, pt.y);
     const handledInclinometer = handleInclinometerInput({
       type: "pointerdown",
       x: pt.x,
       y: pt.y,
     });
     if (handledInclinometer) {
+      if (onDial) {
+        dismissLevelIntro();
+        inclinometerDragStartDeg = inclinometer.targetAngleDeg;
+      }
       syncCanvasCursor();
       return;
     }
@@ -447,6 +526,7 @@
     if (selectedNode) {
       const railHit = Nodes.findNearestRailForPoint(gameState.gameplay.rails, pt.x, pt.y, 34);
       if (railHit) {
+        dismissLevelIntro();
         moveNode(selectedNode, railHit.rail, { targetT: railHit.projection.t });
         syncCanvasCursor();
         return;
@@ -493,6 +573,13 @@
       releaseNode(draggedNode);
     }
 
+    if (inclinometerDragStartDeg !== null) {
+      if (Math.abs(inclinometer.targetAngleDeg - inclinometerDragStartDeg) >= 0.5) {
+        recordInclinometerAdjustment();
+      }
+      inclinometerDragStartDeg = null;
+    }
+
     handleInclinometerInput({ type: "pointerup" });
     syncCanvasCursor();
   }
@@ -531,9 +618,11 @@
     const action = actionEl.getAttribute("data-action");
     if (action === "navigate") {
       const targetScreen = actionEl.getAttribute("data-screen");
+      gameState.gameplay.levelSelectNotice = "";
       if (targetScreen === GAME_STATES.GAMEPLAY) {
-        startGameplay();
+        startGameplay(1, { showIntro: true });
       } else if (targetScreen && GAME_STATES[targetScreen]) {
+        syncLevelSelectUI();
         setGameState(GAME_STATES[targetScreen]);
       }
       return;
@@ -541,7 +630,21 @@
 
     if (action === "select-level") {
       const levelId = Number(actionEl.getAttribute("data-level-id")) || 1;
-      startGameplay(levelId);
+      gameState.gameplay.levelSelectNotice = "";
+      startGameplay(levelId, { showIntro: levelId === 1 });
+      return;
+    }
+
+    if (action === "dismiss-intro") {
+      dismissLevelIntro();
+      return;
+    }
+
+    if (action === "next-level") {
+      gameState.gameplay.levelSelectNotice =
+        "LEVEL 01 COMPLETED · LEVEL 02 COMING IN NEXT PHASE";
+      syncLevelSelectUI();
+      setGameState(GAME_STATES.LEVEL_SELECT);
       return;
     }
 
@@ -588,8 +691,19 @@
     }
 
     if (state === GAME_STATES.GAMEPLAY) {
+      if (gameState.gameplay.introActive && (event.key === "Enter" || event.key === " ")) {
+        event.preventDefault();
+        dismissLevelIntro();
+        return;
+      }
+
+      if (levelCompletion.isCompleted) {
+        return;
+      }
+
       if (event.key === "Tab") {
         event.preventDefault();
+        dismissLevelIntro();
         selectNextNode();
         return;
       }
@@ -597,6 +711,7 @@
       if (/^[1-9]$/.test(event.key)) {
         const idx = Number(event.key) - 1;
         if (idx < gameState.gameplay.nodes.length) {
+          dismissLevelIntro();
           selectNode(gameState.gameplay.nodes[idx].id);
           return;
         }
@@ -606,6 +721,7 @@
         const selected = getNodeById(gameState.gameplay.selectedNodeId) || gameState.gameplay.nodes[0];
         const rail = selected ? getRailById(selected.assignedRail || selected.railId) : null;
         if (selected && rail) {
+          dismissLevelIntro();
           selectNode(selected.id);
           const step = event.key === "q" || event.key === "Q" || event.key === "[" ? -0.08 : 0.08;
           moveNode(selected, rail, { targetT: selected.t + step, strictPosition: true });
@@ -616,6 +732,7 @@
       if (event.key === "ArrowUp" || event.key === "ArrowDown" || event.key === "w" || event.key === "W" || event.key === "s" || event.key === "S") {
         const selected = getNodeById(gameState.gameplay.selectedNodeId) || gameState.gameplay.nodes[0];
         if (selected && gameState.gameplay.rails.length > 0) {
+          dismissLevelIntro();
           selectNode(selected.id);
           const dir = event.key === "ArrowUp" || event.key === "w" || event.key === "W" ? -1 : 1;
           const nextIdx = Math.max(
@@ -709,6 +826,13 @@
   }
 
   function syncLevelSelectUI() {
+    if (dom.levelSelectNotice) {
+      const notice = gameState.gameplay.levelSelectNotice || "";
+      dom.levelSelectNotice.hidden = !notice;
+      if (notice) {
+        dom.levelSelectNotice.textContent = notice;
+      }
+    }
     if (!dom.levelSelectGrid) {
       return;
     }
@@ -723,6 +847,7 @@
       const indexEl = slot.querySelector(".level-index");
       const nameEl = slot.querySelector(".level-name");
       const statusEl = slot.querySelector(".level-status");
+      const isDone = playerState.completedLevelIds.includes(lvl.id);
       if (indexEl) {
         indexEl.textContent = String(lvl.id).padStart(2, "0");
       }
@@ -730,7 +855,7 @@
         nameEl.textContent = lvl.name;
       }
       if (statusEl) {
-        statusEl.textContent = lvl.difficulty.name;
+        statusEl.textContent = isDone ? `${lvl.difficulty.name} · Cleared` : lvl.difficulty.name;
       }
     });
   }
@@ -839,12 +964,85 @@
         dom.rhythmWarningText.textContent = gameState.gameplay.rhythmWarning;
       }
     }
+
+    const target = gameState.gameplay.targetBalance || {};
+    const minBalance = (target.targetPercent || 100) - (target.tolerancePercent || 10);
+    const reqMoves = Number(target.requiredNodeMoves) || 0;
+    const reqTilts = Number(target.requiredInclinometerAdjustments) || 0;
+    const reqHold = Number(levelCompletion.requiredHoldSec) || 1.5;
+    const holdSec = Math.min(reqHold, Number(levelCompletion.balanceHoldElapsed) || 0);
+    const chargesOk = !gameState.gameplay.hasChargeConflict && !isOverloaded;
+    const balanceOk = gameState.gameplay.balance >= minBalance;
+    const movesOk = gameState.gameplay.moves >= reqMoves;
+    const tiltsOk = gameState.gameplay.inclinometerAdjustments >= reqTilts;
+
+    if (dom.liveBalanceFill) {
+      dom.liveBalanceFill.style.width = `${Math.max(0, Math.min(100, gameState.gameplay.balance))}%`;
+      dom.liveBalanceFill.classList.toggle("is-balanced", balanceOk && chargesOk);
+      dom.liveBalanceFill.classList.toggle("is-danger", !chargesOk || gameState.gameplay.balance < 60);
+    }
+    if (dom.liveBalanceLabel) {
+      dom.liveBalanceLabel.textContent = `${gameState.gameplay.balance}% / ${minBalance}%`;
+    }
+    if (dom.objCharges) {
+      dom.objCharges.textContent = chargesOk ? "CHARGES VALID" : "FIX CONFLICT";
+      dom.objCharges.classList.toggle("is-done", chargesOk);
+      dom.objCharges.classList.toggle("is-alert", !chargesOk);
+    }
+    if (dom.objBalance) {
+      dom.objBalance.textContent = `BALANCE ≥${minBalance}%`;
+      dom.objBalance.classList.toggle("is-done", balanceOk);
+    }
+    if (dom.objTilts) {
+      const shownTilts = Math.min(reqTilts, gameState.gameplay.inclinometerAdjustments);
+      dom.objTilts.textContent = reqTilts > 0 ? `TILTS ${shownTilts}/${reqTilts}` : `TILTS ${gameState.gameplay.inclinometerAdjustments}`;
+      dom.objTilts.classList.toggle("is-done", tiltsOk);
+    }
+    if (dom.objHold) {
+      dom.objHold.textContent = levelCompletion.isCompleted
+        ? "EQUILIBRIUM HELD"
+        : `HOLD ${holdSec.toFixed(1)}/${reqHold.toFixed(1)}s`;
+      dom.objHold.classList.toggle("is-done", levelCompletion.isCompleted || holdSec >= reqHold);
+    }
+
+    if (dom.levelIntroOverlay) {
+      dom.levelIntroOverlay.hidden =
+        !gameState.gameplay.introActive || isPaused || levelCompletion.isCompleted;
+    }
+
+    if (dom.levelCompleteOverlay) {
+      const showComplete = Boolean(levelCompletion.isCompleted) && !isPaused;
+      dom.levelCompleteOverlay.hidden = !showComplete;
+      if (showComplete) {
+        if (dom.completeSubtitle) {
+          dom.completeSubtitle.textContent =
+            `${gameState.gameplay.levelCode} — ${gameState.gameplay.levelName.toUpperCase()}`;
+        }
+        if (dom.completeStars) {
+          const stars = Math.max(1, Math.min(3, levelCompletion.stars || 1));
+          dom.completeStars.textContent = "★".repeat(stars) + "☆".repeat(3 - stars);
+        }
+        if (dom.completeBalance) {
+          dom.completeBalance.textContent = `${gameState.gameplay.balance}%`;
+        }
+        if (dom.completeMoves) {
+          dom.completeMoves.textContent = String(gameState.gameplay.moves);
+        }
+        if (dom.completeAccuracy) {
+          dom.completeAccuracy.textContent = `${gameState.gameplay.rhythmAccuracy}%`;
+        }
+        if (dom.completeScore) {
+          dom.completeScore.textContent = String(levelCompletion.finalScore || gameState.gameplay.score);
+        }
+      }
+    }
   }
 
   /**
    * Loads a configured level from LevelManager into gameplay, player, collision, scoring, and completion state.
    */
-  function loadLevel(levelId) {
+  function loadLevel(levelId, options) {
+    const opts = options || {};
     const targetId = levelId != null ? Number(levelId) : playerState.currentLevelId || 1;
     const validId = levelManager.setCurrentLevel(targetId) ? targetId : 1;
     if (validId !== targetId) {
@@ -863,16 +1061,25 @@
     Rhythm.resetRhythmState(rhythmState, runtime.dampenerTiming);
     Rhythm.updateDampener(rhythmState, runtime.rails, 0);
 
+    inclinometerDragStartDeg = null;
     gameState.gameplay.level = runtime.levelId;
     gameState.gameplay.levelCode = runtime.levelCode;
     gameState.gameplay.levelLabel = runtime.levelCode;
     gameState.gameplay.levelName = runtime.levelName;
+    gameState.gameplay.currentLevelConfig = runtime.config;
     gameState.gameplay.difficulty = runtime.difficulty;
     gameState.gameplay.dampenerTiming = runtime.dampenerTiming;
     gameState.gameplay.targetBalance = runtime.targetBalance;
     gameState.gameplay.totalLoad = runtime.totalLoad;
     gameState.gameplay.balance = runtime.targetBalance.targetPercent;
     gameState.gameplay.moves = playerState.moves;
+    gameState.gameplay.inclinometerAdjustments = 0;
+    gameState.gameplay.requiredInclinometerAdjustments =
+      Number(runtime.targetBalance.requiredInclinometerAdjustments) || 0;
+    gameState.gameplay.requiredNodeMoves =
+      Number(runtime.targetBalance.requiredNodeMoves) || 0;
+    gameState.gameplay.introActive = Boolean(opts.showIntro);
+    gameState.gameplay.completionSuccessTimer = 0;
     gameState.gameplay.score = scoringSystem.currentScore;
     gameState.gameplay.rhythmStatus = runtime.dampenerTiming.enabled ? "ARMED" : "FREE";
     gameState.gameplay.rhythmAccuracy = 100;
@@ -888,6 +1095,12 @@
     gameState.gameplay.rails = runtime.rails;
     gameState.gameplay.nodes = runtime.nodes;
 
+    if (opts.showIntro && dom.introKicker && dom.introHeading && dom.introSubtitle) {
+      dom.introKicker.textContent = `${runtime.levelCode} · ${(runtime.difficulty && runtime.difficulty.name ? runtime.difficulty.name : "EASY").toUpperCase()}`;
+      dom.introHeading.textContent = runtime.levelName.toUpperCase();
+      dom.introSubtitle.textContent = runtime.config.subtitle;
+    }
+
     resetInclinometer();
     syncGameplayControlsUI();
     syncCanvasCursor();
@@ -897,12 +1110,12 @@
   /**
    * Initializes/resets rails, nodes, and architectural state for the active level.
    */
-  function initializeGameplay(levelId) {
-    return loadLevel(levelId);
+  function initializeGameplay(levelId, options) {
+    return loadLevel(levelId, options);
   }
 
-  function startGameplay(levelId) {
-    initializeGameplay(levelId);
+  function startGameplay(levelId, options) {
+    initializeGameplay(levelId, options);
     setGameState(GAME_STATES.GAMEPLAY);
   }
 
@@ -921,7 +1134,7 @@
   }
 
   function restartGameplay() {
-    initializeGameplay(gameState.gameplay.level);
+    initializeGameplay(gameState.gameplay.level, { showIntro: false });
     setGameState(GAME_STATES.GAMEPLAY);
   }
 
@@ -1120,7 +1333,24 @@
       }
     }
 
-    return Inclinometer.handleInclinometerInput(inclinometer, inputEvent);
+    const prevTargetDeg = inclinometer.targetAngleDeg;
+    const handled = Inclinometer.handleInclinometerInput(inclinometer, inputEvent);
+    if (handled && !inputEvent.bypassTiming) {
+      const isDiscreteTilt =
+        (inputEvent.type === "keydown" &&
+          !inputEvent.repeat &&
+          (inputEvent.key === "ArrowLeft" ||
+            inputEvent.key === "ArrowRight" ||
+            String(inputEvent.key || "").toLowerCase() === "a" ||
+            String(inputEvent.key || "").toLowerCase() === "d")) ||
+        inputEvent.type === "wheel" ||
+        (inputEvent.type === "setAngle" &&
+          Math.abs(inclinometer.targetAngleDeg - prevTargetDeg) >= 0.5);
+      if (isDiscreteTilt) {
+        recordInclinometerAdjustment();
+      }
+    }
+    return handled;
   }
 
   function updateInclinometer(deltaTime) {
@@ -1215,6 +1445,52 @@
       updateDampener(deltaTime);
       updateInclinometer(deltaTime);
       animateNodeMovement(deltaTime);
+
+      if (gameState.gameplay.completionSuccessTimer > 0) {
+        gameState.gameplay.completionSuccessTimer = Math.max(
+          0,
+          gameState.gameplay.completionSuccessTimer - deltaTime
+        );
+      }
+
+      if (!gameState.gameplay.introActive && !levelCompletion.isCompleted) {
+        const target = gameState.gameplay.targetBalance || {};
+        const minBalance = (target.targetPercent || 100) - (target.tolerancePercent || 10);
+        const reqMoves = Number(target.requiredNodeMoves) || 0;
+        const reqTilts = Number(target.requiredInclinometerAdjustments) || 0;
+        const readyForHold =
+          gameState.gameplay.balance >= minBalance &&
+          !gameState.gameplay.isOverloaded &&
+          !gameState.gameplay.hasChargeConflict &&
+          gameState.gameplay.moves >= reqMoves &&
+          gameState.gameplay.inclinometerAdjustments >= reqTilts;
+
+        const prevCompleted = levelCompletion.isCompleted;
+        levelCompletion.updateHoldProgress(readyForHold, deltaTime, Date.now());
+        if (!prevCompleted && levelCompletion.isCompleted) {
+          const scoreRes = scoringSystem.calculateScore(
+            gameState.gameplay.balance,
+            gameState.gameplay.moves,
+            gameState.gameplay.stageTime,
+            gameState.gameplay.currentLevelConfig
+          );
+          levelCompletion.markCompleted(scoreRes.total, scoreRes.stars, Date.now());
+          playerState.recordCompletion(
+            gameState.gameplay.level,
+            scoreRes.total,
+            scoreRes.stars
+          );
+          gameState.gameplay.score = scoreRes.total;
+          gameState.gameplay.completionSuccessTimer = 1.6;
+          Rhythm.audioPlaceholders.playPercussionCue(
+            "success",
+            settings,
+            gameState.gameplay.stageTime
+          );
+          syncLevelSelectUI();
+        }
+        syncGameplayControlsUI();
+      }
     }
   }
 
@@ -1419,6 +1695,18 @@
       ctx.lineTo(x3, y3);
       ctx.stroke();
     });
+
+    // Success feedback radial resonance wave on equilibrium hold / completion
+    if (gameState.gameplay.completionSuccessTimer > 0) {
+      const prog = 1 - gameState.gameplay.completionSuccessTimer / 1.6;
+      const rad = 110 + prog * 360;
+      const alpha = Math.max(0, (1 - prog) * 0.45);
+      ctx.beginPath();
+      ctx.ellipse(LOGICAL_WIDTH * 0.5, 345, rad * 1.25, rad * 0.72, 0, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(45, 212, 191, ${alpha.toFixed(3)})`;
+      ctx.lineWidth = 3 * (1 - prog * 0.6);
+      ctx.stroke();
+    }
 
     // Dim the gameplay canvas slightly when PAUSED so the pause dialog stands out cleanly
     if (gameState.currentState === GAME_STATES.PAUSED) {
@@ -1686,6 +1974,8 @@
     setGameState,
     setScreen: setGameState,
     startGameplay,
+    showLevelIntro,
+    dismissLevelIntro,
     togglePause,
     resumeGameplay,
     restartGameplay,
