@@ -768,6 +768,12 @@ body {
   background: rgba(34, 28, 22, 0.72);
 }
 
+.btn-hud.is-muted {
+  border-color: rgba(248, 113, 113, 0.45);
+  color: #fca5a5;
+  background: rgba(38, 16, 26, 0.72);
+}
+
 .btn-hud--muted {
   color: var(--text-secondary);
 }

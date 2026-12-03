@@ -76,6 +76,9 @@
               </div>
 
               <div class="hud-controls" role="group" aria-label="Gameplay Controls">
+                <button type="button" id="btn-mute" class="btn-hud btn-hud--muted" data-action="toggle-mute" aria-pressed="false">
+                  SOUND ON
+                </button>
                 <button type="button" id="btn-pause" class="btn-hud" data-action="toggle-pause">
                   PAUSE
                 </button>
@@ -533,14 +536,48 @@
             <div class="settings-list">
               <label class="setting-row" for="setting-volume">
                 <span class="setting-info">
-                  <span class="setting-title">Acoustic Volume (Placeholder)</span>
-                  <span class="setting-desc">Audio engine reserved for upcoming phase</span>
+                  <span class="setting-title">Master Volume</span>
+                  <span class="setting-desc">Overall level for music and percussion effects</span>
                 </span>
                 <span class="setting-control">
-                  <input id="setting-volume" type="range" min="0" max="100" value="75" data-setting="volume" />
-                  <span id="setting-volume-value" class="setting-value">75%</span>
+                  <input id="setting-volume" type="range" min="0" max="100" value="80" data-setting="masterVolume" />
+                  <span id="setting-volume-value" class="setting-value">80%</span>
                 </span>
               </label>
+
+              <label class="setting-row" for="setting-music-volume">
+                <span class="setting-info">
+                  <span class="setting-title">Music Volume</span>
+                  <span class="setting-desc">Original marimba amphitheater ambience</span>
+                </span>
+                <span class="setting-control">
+                  <input id="setting-music-volume" type="range" min="0" max="100" value="55" data-setting="musicVolume" />
+                  <span id="setting-music-volume-value" class="setting-value">55%</span>
+                </span>
+              </label>
+
+              <label class="setting-row" for="setting-sfx-volume">
+                <span class="setting-info">
+                  <span class="setting-title">Sound Effects Volume</span>
+                  <span class="setting-desc">Node chimes, rhythm pulses, and rail cues</span>
+                </span>
+                <span class="setting-control">
+                  <input id="setting-sfx-volume" type="range" min="0" max="100" value="85" data-setting="sfxVolume" />
+                  <span id="setting-sfx-volume-value" class="setting-value">85%</span>
+                </span>
+              </label>
+
+              <div class="setting-row">
+                <span class="setting-info">
+                  <span class="setting-title">Audio Output</span>
+                  <span class="setting-desc">Mute or unmute all music and sound effects</span>
+                </span>
+                <span class="setting-control">
+                  <button type="button" id="btn-settings-mute" class="btn-hud" data-action="toggle-mute" aria-pressed="false">
+                    SOUND ON
+                  </button>
+                </span>
+              </div>
 
               <label class="setting-row" for="setting-guides">
                 <span class="setting-info">
@@ -581,6 +618,7 @@
   <script defer src="js/entities.js"></script>
   <script defer src="js/levels.js"></script>
   <script defer src="js/state.js"></script>
+  <script defer src="js/audio.js"></script>
   <script defer src="js/environment.js"></script>
   <script defer src="js/inclinometer.js"></script>
   <script defer src="js/balancing.js"></script>
