@@ -65,7 +65,7 @@
     2: Object.freeze({ tier: 2, code: "EASY", label: "Steep", tiltMultiplier: 1.1, balanceTolerance: 10 }),
     3: Object.freeze({ tier: 3, code: "INTERMEDIATE", label: "Charged", tiltMultiplier: 1.2, balanceTolerance: 8 }),
     4: Object.freeze({ tier: 4, code: "HARD", label: "Syncopated", tiltMultiplier: 1.3, balanceTolerance: 7 }),
-    5: Object.freeze({ tier: 5, code: "MASTER", label: "Grand", tiltMultiplier: 1.4, balanceTolerance: 5 }),
+    5: Object.freeze({ tier: 5, code: "EXPERT", label: "Expert", tiltMultiplier: 1.4, balanceTolerance: 5 }),
   });
 
   const DEFAULT_SETTINGS = Object.freeze({
@@ -212,7 +212,7 @@
 
   const GAME_CONFIG = Object.freeze({
     title: "MARIMBA INCLINOMETER",
-    phase: 14,
+    phase: 15,
     totalLevels: 5,
     stage: Object.freeze({
       logicalWidth: LOGICAL_WIDTH,

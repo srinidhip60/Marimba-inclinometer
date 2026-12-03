@@ -339,10 +339,12 @@
   /**
    * Draws the midnight-blue curved amphitheater architecture, decorative marimba wings, and wave motifs.
    */
-  function drawAmphitheater(ctx, bgState, settings) {
+  function drawAmphitheater(ctx, bgState, settings, options) {
     if (!ctx) {
       return;
     }
+
+    const isGrandFinale = Boolean(options && options.grandFinale);
 
     drawMidnightAtmosphere(ctx, bgState);
 
@@ -408,6 +410,31 @@
     ctx.strokeStyle = "rgba(45, 212, 191, 0.13)";
     ctx.lineWidth = 1;
     ctx.stroke();
+
+    // Special Grand Amphitheater architectural crown & gilded acoustic medallions (Level 5)
+    if (isGrandFinale) {
+      ctx.beginPath();
+      ctx.ellipse(cx, 368, 574, 326, 0, Math.PI * 1.02, Math.PI * 1.98);
+      ctx.strokeStyle = "rgba(230, 194, 122, 0.28)";
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      const medallionCount = 12;
+      for (let m = 0; m <= medallionCount; m += 1) {
+        const ang = Math.PI * 1.08 + (m / medallionCount) * (Math.PI * 0.84);
+        const mx = cx + Math.cos(ang) * 560;
+        const my = 372 + Math.sin(ang) * 316;
+        const glowPulse = 0.45 + 0.35 * Math.sin(time * 2.1 + m * 0.5);
+
+        ctx.beginPath();
+        ctx.arc(mx, my, 3.2, 0, Math.PI * 2);
+        ctx.fillStyle =
+          m % 2 === 0
+            ? `rgba(230, 194, 122, ${glowPulse.toFixed(3)})`
+            : `rgba(45, 212, 191, ${glowPulse.toFixed(3)})`;
+        ctx.fill();
+      }
+    }
 
     ctx.restore();
 
@@ -553,11 +580,12 @@
   /**
    * Draws volumetric stage spotlights, ambient gold/teal light transitions, and arch sconces.
    */
-  function drawLighting(ctx, bgState) {
+  function drawLighting(ctx, bgState, options) {
     if (!ctx) {
       return;
     }
 
+    const isGrandFinale = Boolean(options && options.grandFinale);
     const time = bgState ? bgState.elapsedTime : 0;
     const goldMix = bgState ? bgState.goldMix : 0.5;
 
@@ -637,6 +665,42 @@
       ctx.arc(wingGlow.x, wingGlow.y, 175, 0, Math.PI * 2);
       ctx.fill();
     });
+
+    // Special final-level Grand Amphitheater stage lighting & sweeping cross-beams (Level 5)
+    if (isGrandFinale) {
+      const finaleBloom = ctx.createRadialGradient(
+        LOGICAL_WIDTH * 0.5,
+        340,
+        24,
+        LOGICAL_WIDTH * 0.5,
+        340,
+        460
+      );
+      finaleBloom.addColorStop(0, `rgba(230, 194, 122, ${(0.08 + goldMix * 0.05).toFixed(3)})`);
+      finaleBloom.addColorStop(0.55, `rgba(45, 212, 191, ${(0.06 + (1 - goldMix) * 0.04).toFixed(3)})`);
+      finaleBloom.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = finaleBloom;
+      ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+
+      [
+        { x: 165, targetX: 790 + Math.sin(time * 0.65) * 75, rgb: "230, 194, 122" },
+        { x: LOGICAL_WIDTH - 165, targetX: 490 - Math.sin(time * 0.65) * 75, rgb: "45, 212, 191" },
+      ].forEach((beam) => {
+        const g = ctx.createLinearGradient(beam.x, 0, beam.targetX, 620);
+        g.addColorStop(0, `rgba(${beam.rgb}, 0.12)`);
+        g.addColorStop(0.6, `rgba(${beam.rgb}, 0.045)`);
+        g.addColorStop(1, "rgba(0, 0, 0, 0)");
+
+        ctx.beginPath();
+        ctx.moveTo(beam.x - 10, 0);
+        ctx.lineTo(beam.x + 10, 0);
+        ctx.lineTo(beam.targetX + 110, 620);
+        ctx.lineTo(beam.targetX - 110, 620);
+        ctx.closePath();
+        ctx.fillStyle = g;
+        ctx.fill();
+      });
+    }
 
     ctx.restore();
   }

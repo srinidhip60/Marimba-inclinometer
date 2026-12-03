@@ -98,6 +98,7 @@
 
           <div class="gameplay-stage-spacer">
             <div id="objective-strip" class="objective-strip" aria-label="Level Objectives and Balance Progress">
+              <span id="final-challenge-badge" class="final-challenge-badge" hidden>FINAL CHALLENGE &middot; EXPERT</span>
               <div class="balance-meter-wrap">
                 <span class="objective-kicker">LIVE BALANCE</span>
                 <div class="balance-bar-track" aria-hidden="true">
@@ -115,6 +116,7 @@
                 <span id="obj-balance" class="obj-pill">BALANCE &ge;90%</span>
                 <span id="obj-stability" class="obj-pill is-done">STABILITY &ge;80%</span>
                 <span id="obj-accuracy" class="obj-pill is-done" hidden>ACCURACY &ge;70%</span>
+                <span id="obj-moves" class="obj-pill" hidden>MOVES 0/2</span>
                 <span id="obj-tilts" class="obj-pill">TILTS 0/2</span>
                 <span id="obj-hold" class="obj-pill">HOLD 0.0/1.5s</span>
               </div>
@@ -165,7 +167,7 @@
 
             <div id="level-complete-overlay" class="complete-overlay" hidden>
               <div class="glass-card glass-card--complete" role="dialog" aria-modal="false" aria-labelledby="complete-heading">
-                <span class="card-kicker">HARMONIC EQUILIBRIUM ACHIEVED</span>
+                <span id="complete-kicker" class="card-kicker">HARMONIC EQUILIBRIUM ACHIEVED</span>
                 <h2 id="complete-heading" class="card-title">LEVEL COMPLETED</h2>
                 <p id="complete-subtitle" class="card-copy">LEVEL 01 &mdash; BEGINNER BALANCE</p>
                 <div id="complete-stars" class="complete-stars" aria-label="Star rating">&starf;&starf;&starf;</div>
@@ -175,7 +177,7 @@
                     <span id="complete-balance" class="stat-value">100%</span>
                   </div>
                   <div class="complete-metric">
-                    <span class="stat-label">MOVES</span>
+                    <span id="complete-moves-label" class="stat-label">MOVES</span>
                     <span id="complete-moves" class="stat-value">2</span>
                   </div>
                   <div class="complete-metric">
@@ -183,13 +185,13 @@
                     <span id="complete-accuracy" class="stat-value">100%</span>
                   </div>
                   <div class="complete-metric">
-                    <span class="stat-label">SCORE</span>
+                    <span id="complete-score-label" class="stat-label">SCORE</span>
                     <span id="complete-score" class="stat-value">1500</span>
                   </div>
                 </div>
                 <div class="complete-actions">
                   <button type="button" id="btn-next-level" class="btn btn-primary btn-small" data-action="next-level">
-                    <span class="btn-label">NEXT LEVEL</span>
+                    <span id="next-level-label" class="btn-label">NEXT LEVEL</span>
                     <span class="btn-accent" aria-hidden="true"></span>
                   </button>
                   <button type="button" class="btn btn-small" data-action="restart-gameplay">
@@ -283,7 +285,7 @@
               <button type="button" class="level-slot" role="listitem" data-action="select-level" data-level-id="5">
                 <span class="level-index">05</span>
                 <span class="level-name">Grand Amphitheater</span>
-                <span class="level-status">Master</span>
+                <span class="level-status">Expert</span>
               </button>
             </div>
 

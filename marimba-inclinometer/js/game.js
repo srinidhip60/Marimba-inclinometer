@@ -99,6 +99,7 @@
       requiredNodeMoves: 0,
       introActive: false,
       completionSuccessTimer: 0,
+      victoryCelebrationTime: 0,
       levelSelectNotice: "",
       currentLevelConfig: null,
       score: 0,
@@ -141,10 +142,12 @@
     moveFeedbackText: null,
     liveBalanceFill: null,
     liveBalanceLabel: null,
+    finalChallengeBadge: null,
     objCharges: null,
     objBalance: null,
     objStability: null,
     objAccuracy: null,
+    objMoves: null,
     objTilts: null,
     objHold: null,
     levelIntroOverlay: null,
@@ -153,12 +156,17 @@
     introSubtitle: null,
     introObjectives: null,
     levelCompleteOverlay: null,
+    completeKicker: null,
+    completeHeading: null,
     completeSubtitle: null,
     completeStars: null,
     completeBalance: null,
+    completeMovesLabel: null,
     completeMoves: null,
     completeAccuracy: null,
+    completeScoreLabel: null,
     completeScore: null,
+    nextLevelLabel: null,
     levelSelectNotice: null,
     levelSelectGrid: null,
     btnPause: null,
@@ -198,10 +206,12 @@
     dom.moveFeedbackText = document.getElementById("move-feedback-text");
     dom.liveBalanceFill = document.getElementById("live-balance-fill");
     dom.liveBalanceLabel = document.getElementById("live-balance-label");
+    dom.finalChallengeBadge = document.getElementById("final-challenge-badge");
     dom.objCharges = document.getElementById("obj-charges");
     dom.objBalance = document.getElementById("obj-balance");
     dom.objStability = document.getElementById("obj-stability");
     dom.objAccuracy = document.getElementById("obj-accuracy");
+    dom.objMoves = document.getElementById("obj-moves");
     dom.objTilts = document.getElementById("obj-tilts");
     dom.objHold = document.getElementById("obj-hold");
     dom.levelIntroOverlay = document.getElementById("level-intro-overlay");
@@ -210,12 +220,17 @@
     dom.introSubtitle = document.getElementById("intro-subtitle");
     dom.introObjectives = document.getElementById("intro-objectives");
     dom.levelCompleteOverlay = document.getElementById("level-complete-overlay");
+    dom.completeKicker = document.getElementById("complete-kicker");
+    dom.completeHeading = document.getElementById("complete-heading");
     dom.completeSubtitle = document.getElementById("complete-subtitle");
     dom.completeStars = document.getElementById("complete-stars");
     dom.completeBalance = document.getElementById("complete-balance");
+    dom.completeMovesLabel = document.getElementById("complete-moves-label");
     dom.completeMoves = document.getElementById("complete-moves");
     dom.completeAccuracy = document.getElementById("complete-accuracy");
+    dom.completeScoreLabel = document.getElementById("complete-score-label");
     dom.completeScore = document.getElementById("complete-score");
+    dom.nextLevelLabel = document.getElementById("next-level-label");
     dom.levelSelectNotice = document.getElementById("level-select-notice");
     dom.levelSelectGrid = document.getElementById("level-select-grid");
     dom.btnPause = document.getElementById("btn-pause");
@@ -671,7 +686,7 @@
     if (action === "select-level") {
       const levelId = Number(actionEl.getAttribute("data-level-id")) || 1;
       gameState.gameplay.levelSelectNotice = "";
-      startGameplay(levelId, { showIntro: levelId <= 4 });
+      startGameplay(levelId, { showIntro: levelId <= 5 });
       return;
     }
 
@@ -690,9 +705,12 @@
       } else if (gameState.gameplay.level === 3) {
         gameState.gameplay.levelSelectNotice = "";
         startGameplay(4, { showIntro: true });
+      } else if (gameState.gameplay.level === 4) {
+        gameState.gameplay.levelSelectNotice = "";
+        startGameplay(5, { showIntro: true });
       } else {
         gameState.gameplay.levelSelectNotice =
-          "LEVEL 04 COMPLETED · LEVEL 05 COMING IN NEXT PHASE";
+          "GRAND AMPHITHEATER MASTERED · ALL 5 LEVELS COMPLETED";
         syncLevelSelectUI();
         setGameState(GAME_STATES.LEVEL_SELECT);
       }
@@ -1053,6 +1071,9 @@
     if (dom.liveBalanceLabel) {
       dom.liveBalanceLabel.textContent = `${gameState.gameplay.balance}% / ${minBalance}%`;
     }
+    if (dom.finalChallengeBadge) {
+      dom.finalChallengeBadge.hidden = gameState.gameplay.level !== 5;
+    }
     if (dom.objCharges) {
       dom.objCharges.textContent = gameState.gameplay.hasChargeConflict
         ? "FIX CONFLICT"
@@ -1085,6 +1106,14 @@
         dom.objAccuracy.classList.toggle("is-alert", !accuracyOk);
       }
     }
+    if (dom.objMoves) {
+      dom.objMoves.hidden = reqMoves <= 0;
+      if (reqMoves > 0) {
+        const shownMoves = Math.min(reqMoves, gameState.gameplay.moves);
+        dom.objMoves.textContent = `MOVES ${shownMoves}/${reqMoves}`;
+        dom.objMoves.classList.toggle("is-done", movesOk);
+      }
+    }
     if (dom.objTilts) {
       const shownTilts = Math.min(reqTilts, gameState.gameplay.inclinometerAdjustments);
       dom.objTilts.textContent = reqTilts > 0 ? `TILTS ${shownTilts}/${reqTilts}` : `TILTS ${gameState.gameplay.inclinometerAdjustments}`;
@@ -1104,8 +1133,20 @@
 
     if (dom.levelCompleteOverlay) {
       const showComplete = Boolean(levelCompletion.isCompleted) && !isPaused;
+      const isGrandFinale = gameState.gameplay.level === 5;
       dom.levelCompleteOverlay.hidden = !showComplete;
+      dom.levelCompleteOverlay.classList.toggle("is-grand-finale", showComplete && isGrandFinale);
       if (showComplete) {
+        if (dom.completeKicker) {
+          dom.completeKicker.textContent = isGrandFinale
+            ? "FINAL SYMPHONY COMPLETE"
+            : "HARMONIC EQUILIBRIUM ACHIEVED";
+        }
+        if (dom.completeHeading) {
+          dom.completeHeading.textContent = isGrandFinale
+            ? "GRAND AMPHITHEATER MASTERED"
+            : "LEVEL COMPLETED";
+        }
         if (dom.completeSubtitle) {
           dom.completeSubtitle.textContent =
             `${gameState.gameplay.levelCode} — ${gameState.gameplay.levelName.toUpperCase()}`;
@@ -1117,14 +1158,29 @@
         if (dom.completeBalance) {
           dom.completeBalance.textContent = `${gameState.gameplay.balance}%`;
         }
+        if (dom.completeMovesLabel) {
+          dom.completeMovesLabel.textContent = isGrandFinale ? "TOTAL MOVES" : "MOVES";
+        }
         if (dom.completeMoves) {
-          dom.completeMoves.textContent = String(gameState.gameplay.moves);
+          dom.completeMoves.textContent = String(
+            isGrandFinale
+              ? playerState.totalMoves || gameState.gameplay.moves
+              : gameState.gameplay.moves
+          );
         }
         if (dom.completeAccuracy) {
           dom.completeAccuracy.textContent = `${gameState.gameplay.rhythmAccuracy}%`;
         }
+        if (dom.completeScoreLabel) {
+          dom.completeScoreLabel.textContent = isGrandFinale ? "FINAL SCORE" : "SCORE";
+        }
         if (dom.completeScore) {
-          dom.completeScore.textContent = String(levelCompletion.finalScore || gameState.gameplay.score);
+          dom.completeScore.textContent = String(
+            levelCompletion.finalScore || gameState.gameplay.score
+          );
+        }
+        if (dom.nextLevelLabel) {
+          dom.nextLevelLabel.textContent = isGrandFinale ? "GAME COMPLETED" : "NEXT LEVEL";
         }
       }
     }
@@ -1172,6 +1228,7 @@
       Number(runtime.targetBalance.requiredNodeMoves) || 0;
     gameState.gameplay.introActive = Boolean(opts.showIntro);
     gameState.gameplay.completionSuccessTimer = 0;
+    gameState.gameplay.victoryCelebrationTime = 0;
     gameState.gameplay.score = scoringSystem.currentScore;
     gameState.gameplay.rhythmStatus = runtime.dampenerTiming.enabled ? "ARMED" : "FREE";
     gameState.gameplay.rhythmAccuracy = 100;
@@ -1555,6 +1612,10 @@
         );
       }
 
+      if (levelCompletion.isCompleted) {
+        gameState.gameplay.victoryCelebrationTime += deltaTime * motionFactor;
+      }
+
       if (!gameState.gameplay.introActive && !levelCompletion.isCompleted) {
         const target = gameState.gameplay.targetBalance || {};
         const minBalance = (target.targetPercent || 100) - (target.tolerancePercent || 10);
@@ -1637,8 +1698,17 @@
     drawScreenVignette(ctx);
   }
 
+  function isGrandFinaleScene() {
+    const inGameplayScene =
+      gameState.currentState === GAME_STATES.GAMEPLAY ||
+      gameState.currentState === GAME_STATES.PAUSED;
+    return inGameplayScene && gameState.gameplay.level === 5;
+  }
+
   function drawAmphitheater(ctx) {
-    Environment.drawAmphitheater(ctx, backgroundState, settings);
+    Environment.drawAmphitheater(ctx, backgroundState, settings, {
+      grandFinale: isGrandFinaleScene(),
+    });
   }
 
   function drawStage(ctx) {
@@ -1646,7 +1716,9 @@
   }
 
   function drawLighting(ctx) {
-    Environment.drawLighting(ctx, backgroundState);
+    Environment.drawLighting(ctx, backgroundState, {
+      grandFinale: isGrandFinaleScene(),
+    });
   }
 
   function drawParticles(ctx) {
@@ -1783,6 +1855,61 @@
   }
 
   /**
+   * Renders continuous golden-teal resonance rings and orbiting chimes for the Level 5 finale victory.
+   */
+  function drawVictoryCelebration(ctx, elapsed) {
+    const t = Math.max(0, Number(elapsed) || 0);
+    const cx = LOGICAL_WIDTH * 0.5;
+    const cy = 345;
+
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+
+    const halo = ctx.createRadialGradient(cx, cy, 24, cx, cy, 430);
+    halo.addColorStop(0, "rgba(230, 194, 122, 0.22)");
+    halo.addColorStop(0.5, "rgba(45, 212, 191, 0.12)");
+    halo.addColorStop(1, "rgba(45, 212, 191, 0)");
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, 440, 250, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    for (let i = 0; i < 3; i += 1) {
+      const phase = ((t * 0.45 + i * 0.333) % 1);
+      const rx = 120 + phase * 390;
+      const ry = rx * 0.54;
+      const alpha = (1 - phase) * 0.42;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+      ctx.strokeStyle =
+        i % 2 === 0
+          ? `rgba(230, 194, 122, ${alpha.toFixed(3)})`
+          : `rgba(45, 212, 191, ${alpha.toFixed(3)})`;
+      ctx.lineWidth = 2.4 * (1 - phase * 0.5);
+      ctx.stroke();
+    }
+
+    for (let j = 0; j < 18; j += 1) {
+      const orbitAngle = t * (0.45 + (j % 3) * 0.12) + (j * Math.PI * 2) / 18;
+      const rx = 180 + (j % 4) * 72 + Math.sin(t * 1.4 + j) * 18;
+      const ry = rx * 0.52;
+      const px = cx + Math.cos(orbitAngle) * rx;
+      const py = cy + Math.sin(orbitAngle) * ry - ((t * 24 + j * 19) % 42);
+      const glow = 0.45 + 0.45 * Math.sin(t * 3.1 + j * 0.9);
+      const radius = 2.0 + (j % 3) * 0.9;
+      ctx.beginPath();
+      ctx.arc(px, py, radius, 0, Math.PI * 2);
+      ctx.fillStyle =
+        j % 2 === 0
+          ? `rgba(245, 217, 155, ${glow.toFixed(3)})`
+          : `rgba(94, 234, 212, ${glow.toFixed(3)})`;
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  /**
    * Draws subtle Canvas-side stage framing, inclinometer pitch indicator, and pause veil.
    */
   function drawHUD(ctx) {
@@ -1821,6 +1948,11 @@
       ctx.strokeStyle = `rgba(45, 212, 191, ${alpha.toFixed(3)})`;
       ctx.lineWidth = 3 * (1 - prog * 0.6);
       ctx.stroke();
+    }
+
+    // Grand Amphitheater Level 5 victory animation: twin gold/teal harmonic rings & chime sparkles
+    if (levelCompletion.isCompleted && gameState.gameplay.level === 5) {
+      drawVictoryCelebration(ctx, gameState.gameplay.victoryCelebrationTime);
     }
 
     // Dim the gameplay canvas slightly when PAUSED so the pause dialog stands out cleanly
