@@ -255,6 +255,40 @@
 
   let listenersBound = false;
   let inclinometerDragStartDeg = null;
+  const domTextCache = typeof WeakMap === "function" ? new WeakMap() : null;
+  const domWidthCache = typeof WeakMap === "function" ? new WeakMap() : null;
+  let cachedVignetteGrad = null;
+  let cachedVignetteCtx = null;
+
+  function setDomText(el, nextText) {
+    if (!el) {
+      return;
+    }
+    const str = String(nextText);
+    if (domTextCache && domTextCache.get(el) === str) {
+      return;
+    }
+    if (domTextCache) {
+      domTextCache.set(el, str);
+    }
+    if (el.textContent !== str) {
+      el.textContent = str;
+    }
+  }
+
+  function setDomWidth(el, widthPct) {
+    if (!el) {
+      return;
+    }
+    const widthStr = `${Math.max(0, Math.min(100, Number(widthPct) || 0))}%`;
+    if (domWidthCache && domWidthCache.get(el) === widthStr) {
+      return;
+    }
+    if (domWidthCache) {
+      domWidthCache.set(el, widthStr);
+    }
+    el.style.width = widthStr;
+  }
 
   function cacheDomReferences() {
     dom.appShell = document.getElementById("app");
@@ -408,6 +442,10 @@
     global.addEventListener("blur", handleCanvasPointerUp);
     global.addEventListener("pointerdown", unlockAudioFromGesture, { once: true, passive: true });
     global.addEventListener("keydown", unlockAudioFromGesture, { once: true, passive: true });
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", handleVisibilityChange);
+    }
+    global.addEventListener("pagehide", shutdownGame);
 
     if (dom.uiOverlay) {
       dom.uiOverlay.addEventListener("click", handleOverlayClick);
@@ -653,7 +691,11 @@
     if (event.button !== 0 || gameState.currentState !== GAME_STATES.GAMEPLAY) {
       return;
     }
-    if (levelCompletion.isCompleted) {
+    if (
+      levelCompletion.isCompleted ||
+      gameState.gameplay.isGameOver ||
+      gameState.gameplay.pendingConfirm
+    ) {
       return;
     }
     const pt = toLogicalCanvasPoint(event);
@@ -765,7 +807,12 @@
   }
 
   function handleCanvasWheel(event) {
-    if (gameState.currentState !== GAME_STATES.GAMEPLAY) {
+    if (
+      gameState.currentState !== GAME_STATES.GAMEPLAY ||
+      gameState.gameplay.pendingConfirm ||
+      gameState.gameplay.isGameOver ||
+      levelCompletion.isCompleted
+    ) {
       return;
     }
     const handled = handleInclinometerInput({
@@ -977,6 +1024,9 @@
         syncGameplayControlsUI();
         return;
       }
+      if (gameState.gameplay.isGameOver || levelCompletion.isCompleted) {
+        return;
+      }
       if (state === GAME_STATES.GAMEPLAY) {
         setGameState(GAME_STATES.PAUSED);
       } else if (state === GAME_STATES.PAUSED) {
@@ -987,7 +1037,11 @@
       return;
     }
 
-    if (state === GAME_STATES.GAMEPLAY) {
+    if (gameState.gameplay.pendingConfirm) {
+      return;
+    }
+
+    if (state === GAME_STATES.GAMEPLAY && !gameState.gameplay.isGameOver) {
       if (gameState.gameplay.introActive && (event.key === "Enter" || event.key === " ")) {
         event.preventDefault();
         dismissLevelIntro();
@@ -1323,15 +1377,16 @@
     }
 
     if (dom.hudLevel) {
-      dom.hudLevel.textContent =
-        `${gameState.gameplay.levelCode} · ${gameState.gameplay.levelName.toUpperCase()}`;
+      setDomText(
+        dom.hudLevel,
+        `${gameState.gameplay.levelCode} · ${gameState.gameplay.levelName.toUpperCase()}`
+      );
     }
     if (dom.hudProgressValue) {
-      dom.hudProgressValue.textContent =
-        `${progress.completedCount}/${progress.totalLevels}`;
+      setDomText(dom.hudProgressValue, `${progress.completedCount}/${progress.totalLevels}`);
     }
     if (dom.hudProgressFill) {
-      dom.hudProgressFill.style.width = `${progress.percent}%`;
+      setDomWidth(dom.hudProgressFill, progress.percent);
     }
     if (dom.hudScore) {
       const targetLive = computeLiveScore();
@@ -1339,7 +1394,7 @@
       const shownScore = Math.round(
         Number(gameState.gameplay.displayScore != null ? gameState.gameplay.displayScore : targetLive) || 0
       );
-      dom.hudScore.textContent = String(shownScore);
+      setDomText(dom.hudScore, shownScore);
       dom.hudScore.classList.toggle("is-updating", gameState.gameplay.scorePulseTimer > 0);
     }
     if (dom.hudBalance) {
@@ -1348,18 +1403,22 @@
         : gameState.gameplay.balance < 75
           ? "CAUTION"
           : "STABLE";
-      dom.hudBalance.textContent = `${gameState.gameplay.balance}%`;
+      setDomText(dom.hudBalance, `${gameState.gameplay.balance}%`);
       applyStatusToneClass(dom.hudBalance, balTone);
       applyMiniBarTone(dom.hudBalanceBar, gameState.gameplay.balance, balTone);
     }
     if (dom.hudLoad) {
-      dom.hudLoad.textContent =
-        `${gameState.gameplay.loadStatus} ${gameState.gameplay.totalCurrentLoad.toFixed(1)}/${gameState.gameplay.totalMaxSafeLoad.toFixed(1)}`;
+      setDomText(
+        dom.hudLoad,
+        `${gameState.gameplay.loadStatus} ${gameState.gameplay.totalCurrentLoad.toFixed(1)}/${gameState.gameplay.totalMaxSafeLoad.toFixed(1)}`
+      );
       applyStatusToneClass(dom.hudLoad, gameState.gameplay.loadStatus);
     }
     if (dom.hudStability) {
-      dom.hudStability.textContent =
-        `${gameState.gameplay.stabilityStatus} ${gameState.gameplay.stabilityPercent}%`;
+      setDomText(
+        dom.hudStability,
+        `${gameState.gameplay.stabilityStatus} ${gameState.gameplay.stabilityPercent}%`
+      );
       applyStatusToneClass(dom.hudStability, gameState.gameplay.stabilityStatus);
       applyMiniBarTone(
         dom.hudStabilityBar,
@@ -1371,20 +1430,20 @@
       const nodes = gameState.gameplay.nodes || [];
       const posCount = nodes.filter((n) => n.charge > 0).length;
       const negCount = nodes.length - posCount;
-      dom.hudNodes.textContent = `${nodes.length} (${posCount}+/${negCount}−)`;
+      setDomText(dom.hudNodes, `${nodes.length} (${posCount}+/${negCount}−)`);
       applyStatusToneClass(
         dom.hudNodes,
         gameState.gameplay.hasChargeConflict ? "OVERLOADED" : "STABLE"
       );
     }
     if (dom.hudMoves) {
-      dom.hudMoves.textContent = String(gameState.gameplay.moves);
+      setDomText(dom.hudMoves, gameState.gameplay.moves);
     }
     if (dom.hudRhythm) {
       if (isPaused) {
-        dom.hudRhythm.textContent = "PAUSED";
+        setDomText(dom.hudRhythm, "PAUSED");
       } else if (!rhythmState.enabled) {
-        dom.hudRhythm.textContent = "FREE 100%";
+        setDomText(dom.hudRhythm, "FREE 100%");
         applyStatusToneClass(dom.hudRhythm, "STABLE");
         applyMiniBarTone(dom.hudRhythmBar, 100, "STABLE");
       } else {
@@ -1395,7 +1454,7 @@
             : rhythmState.inTimingWindow
               ? "STABLE"
               : "CAUTION";
-        dom.hudRhythm.textContent = `${rhythmState.inTimingWindow ? "OPEN" : acc.grade} ${acc.accuracyPercent}%`;
+        setDomText(dom.hudRhythm, `${rhythmState.inTimingWindow ? "OPEN" : acc.grade} ${acc.accuracyPercent}%`);
         applyStatusToneClass(dom.hudRhythm, rhythmTone);
         applyMiniBarTone(dom.hudRhythmBar, acc.accuracyPercent, rhythmTone);
       }
@@ -1403,7 +1462,7 @@
     if (dom.hudAngle) {
       const ang = Number(inclinometer.currentAngleDeg) || 0;
       const sign = ang > 0.05 ? "+" : "";
-      dom.hudAngle.textContent = `${sign}${ang.toFixed(1)}°`;
+      setDomText(dom.hudAngle, `${sign}${ang.toFixed(1)}°`);
       applyStatusToneClass(
         dom.hudAngle,
         isOverloaded || Math.abs(ang) >= 18
@@ -1414,8 +1473,10 @@
       );
     }
     if (dom.hudStagePill) {
-      dom.hudStagePill.textContent =
-        `${gameState.gameplay.levelCode} · ${gameState.gameplay.levelName.toUpperCase()}`;
+      setDomText(
+        dom.hudStagePill,
+        `${gameState.gameplay.levelCode} · ${gameState.gameplay.levelName.toUpperCase()}`
+      );
     }
     if (dom.overloadWarning) {
       dom.overloadWarning.hidden = !isOverloaded;
@@ -2570,18 +2631,47 @@
   }
 
   function drawScreenVignette(ctx) {
-    const vignette = ctx.createRadialGradient(
-      LOGICAL_WIDTH * 0.5,
-      LOGICAL_HEIGHT * 0.5,
-      LOGICAL_WIDTH * 0.25,
-      LOGICAL_WIDTH * 0.5,
-      LOGICAL_HEIGHT * 0.5,
-      LOGICAL_WIDTH * 0.72
-    );
-    vignette.addColorStop(0, "rgba(6, 11, 22, 0)");
-    vignette.addColorStop(1, "rgba(4, 8, 17, 0.56)");
-    ctx.fillStyle = vignette;
+    if (!cachedVignetteGrad || cachedVignetteCtx !== ctx) {
+      cachedVignetteGrad = ctx.createRadialGradient(
+        LOGICAL_WIDTH * 0.5,
+        LOGICAL_HEIGHT * 0.5,
+        LOGICAL_WIDTH * 0.25,
+        LOGICAL_WIDTH * 0.5,
+        LOGICAL_HEIGHT * 0.5,
+        LOGICAL_WIDTH * 0.72
+      );
+      cachedVignetteGrad.addColorStop(0, "rgba(6, 11, 22, 0)");
+      cachedVignetteGrad.addColorStop(1, "rgba(4, 8, 17, 0.56)");
+      cachedVignetteCtx = ctx;
+    }
+    ctx.fillStyle = cachedVignetteGrad;
     ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+  }
+
+  function handleVisibilityChange() {
+    if (typeof document === "undefined") {
+      return;
+    }
+    if (document.visibilityState === "hidden") {
+      gameState.lastFrameTime = 0;
+      if (audioEngine) {
+        audioEngine.pauseMusic("PAUSED");
+      }
+    } else {
+      gameState.lastFrameTime = 0;
+      syncAudioPlaybackState();
+    }
+  }
+
+  function shutdownGame() {
+    gameState.isRunning = false;
+    if (gameState.rafId !== null && typeof global.cancelAnimationFrame === "function") {
+      global.cancelAnimationFrame(gameState.rafId);
+      gameState.rafId = null;
+    }
+    if (audioEngine) {
+      audioEngine.stopMusic();
+    }
   }
 
   /**
@@ -2670,6 +2760,7 @@
     gameState,
     initializeGame,
     init: initializeGame,
+    shutdownGame,
     initializeGameplay,
     loadLevel,
     createRail,

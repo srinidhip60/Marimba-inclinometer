@@ -16,6 +16,31 @@
   const PALETTE = Config.PALETTE;
   const ENV = Config.ENVIRONMENT_CONFIG;
 
+  const staticLayerCache = {
+    amphitheaterNormal: null,
+    amphitheaterFinale: null,
+    stageDeck: null,
+  };
+
+  function createStaticCanvas(drawFn) {
+    if (typeof document === "undefined" || typeof document.createElement !== "function") {
+      return null;
+    }
+    try {
+      const layer = document.createElement("canvas");
+      layer.width = LOGICAL_WIDTH;
+      layer.height = LOGICAL_HEIGHT;
+      const layerCtx = layer.getContext("2d");
+      if (!layerCtx) {
+        return null;
+      }
+      drawFn(layerCtx);
+      return layer;
+    } catch (_err) {
+      return null;
+    }
+  }
+
   /**
    * Deterministic pseudo-random helper in [0, 1) so particle layout is balanced across refreshes.
    */
@@ -104,14 +129,20 @@
     }
   }
 
-  function drawMidnightAtmosphere(ctx, bgState) {
-    const goldMix = bgState ? bgState.goldMix : 0.5;
+  function drawStaticMidnightBase(ctx) {
     const bgGrad = ctx.createLinearGradient(0, 0, 0, LOGICAL_HEIGHT);
     bgGrad.addColorStop(0, "#040812");
     bgGrad.addColorStop(0.52, "#091326");
     bgGrad.addColorStop(1, "#060c19");
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+  }
+
+  function drawMidnightAtmosphere(ctx, bgState, skipBaseFill) {
+    const goldMix = bgState ? bgState.goldMix : 0.5;
+    if (!skipBaseFill) {
+      drawStaticMidnightBase(ctx);
+    }
 
     // Subtle deep dome vignette glow shifting gently between midnight teal and warm bronze
     const domeGlow = ctx.createRadialGradient(
@@ -336,21 +367,11 @@
     ctx.restore();
   }
 
-  /**
-   * Draws the midnight-blue curved amphitheater architecture, decorative marimba wings, and wave motifs.
-   */
-  function drawAmphitheater(ctx, bgState, settings, options) {
-    if (!ctx) {
-      return;
-    }
-
-    const isGrandFinale = Boolean(options && options.grandFinale);
-
-    drawMidnightAtmosphere(ctx, bgState);
+  function drawStaticAmphitheaterGeometry(ctx, isGrandFinale) {
+    drawStaticMidnightBase(ctx);
 
     const cx = LOGICAL_WIDTH * 0.5;
     const cy = LOGICAL_HEIGHT * 0.88;
-    const time = bgState ? bgState.elapsedTime : 0;
 
     ctx.save();
 
@@ -411,14 +432,47 @@
     ctx.lineWidth = 1;
     ctx.stroke();
 
-    // Special Grand Amphitheater architectural crown & gilded acoustic medallions (Level 5)
     if (isGrandFinale) {
       ctx.beginPath();
       ctx.ellipse(cx, 368, 574, 326, 0, Math.PI * 1.02, Math.PI * 1.98);
       ctx.strokeStyle = "rgba(230, 194, 122, 0.28)";
       ctx.lineWidth = 1.6;
       ctx.stroke();
+    }
 
+    ctx.restore();
+  }
+
+  /**
+   * Draws the midnight-blue curved amphitheater architecture, decorative marimba wings, and wave motifs.
+   */
+  function drawAmphitheater(ctx, bgState, settings, options) {
+    if (!ctx) {
+      return;
+    }
+
+    const isGrandFinale = Boolean(options && options.grandFinale);
+    const cacheKey = isGrandFinale ? "amphitheaterFinale" : "amphitheaterNormal";
+    if (!staticLayerCache[cacheKey]) {
+      staticLayerCache[cacheKey] = createStaticCanvas((layerCtx) => {
+        drawStaticAmphitheaterGeometry(layerCtx, isGrandFinale);
+      });
+    }
+
+    if (staticLayerCache[cacheKey]) {
+      ctx.drawImage(staticLayerCache[cacheKey], 0, 0);
+      drawMidnightAtmosphere(ctx, bgState, true);
+    } else {
+      drawStaticAmphitheaterGeometry(ctx, isGrandFinale);
+      drawMidnightAtmosphere(ctx, bgState, true);
+    }
+
+    const cx = LOGICAL_WIDTH * 0.5;
+    const time = bgState ? bgState.elapsedTime : 0;
+
+    // Animated medallions for Level 5 Grand Finale crown arch
+    if (isGrandFinale) {
+      ctx.save();
       const medallionCount = 12;
       for (let m = 0; m <= medallionCount; m += 1) {
         const ang = Math.PI * 1.08 + (m / medallionCount) * (Math.PI * 0.84);
@@ -434,9 +488,8 @@
             : `rgba(45, 212, 191, ${glowPulse.toFixed(3)})`;
         ctx.fill();
       }
+      ctx.restore();
     }
-
-    ctx.restore();
 
     // Decorative flanking marimba instruments on outer amphitheater wings
     drawDecorativeMarimbaWing(ctx, "left", time);
@@ -450,20 +503,12 @@
     }
   }
 
-  /**
-   * Draws the elliptical amphitheater stage deck, perspective floor seams, inlays, and recessed footlights.
-   */
-  function drawStage(ctx, bgState) {
-    if (!ctx) {
-      return;
-    }
-
+  function drawStaticStageGeometry(ctx) {
     const floor = ENV.stageFloor;
     const cx = floor.centerX;
     const cy = floor.centerY;
     const rx = floor.radiusX;
     const ry = floor.radiusY;
-    const time = bgState ? bgState.elapsedTime : 0;
 
     ctx.save();
 
@@ -545,6 +590,38 @@
     ctx.strokeStyle = "rgba(230, 194, 122, 0.22)";
     ctx.lineWidth = 1.25;
     ctx.stroke();
+
+    ctx.restore();
+  }
+
+  /**
+   * Draws the elliptical amphitheater stage deck, perspective floor seams, inlays, and recessed footlights.
+   */
+  function drawStage(ctx, bgState) {
+    if (!ctx) {
+      return;
+    }
+
+    if (!staticLayerCache.stageDeck) {
+      staticLayerCache.stageDeck = createStaticCanvas((layerCtx) => {
+        drawStaticStageGeometry(layerCtx);
+      });
+    }
+
+    if (staticLayerCache.stageDeck) {
+      ctx.drawImage(staticLayerCache.stageDeck, 0, 0);
+    } else {
+      drawStaticStageGeometry(ctx);
+    }
+
+    const floor = ENV.stageFloor;
+    const cx = floor.centerX;
+    const cy = floor.centerY;
+    const rx = floor.radiusX;
+    const ry = floor.radiusY;
+    const time = bgState ? bgState.elapsedTime : 0;
+
+    ctx.save();
 
     // Recessed glowing stage footlights along front arc
     const footlightCount = 7;

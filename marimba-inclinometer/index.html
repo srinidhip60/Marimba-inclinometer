@@ -141,32 +141,33 @@
           </header>
 
           <div class="gameplay-stage-spacer">
-            <div id="objective-strip" class="objective-strip" aria-label="Level Objectives and Balance Progress">
-              <span id="final-challenge-badge" class="final-challenge-badge" hidden>FINAL CHALLENGE &middot; EXPERT</span>
-              <div class="balance-meter-wrap">
-                <span class="objective-kicker">LIVE BALANCE</span>
-                <div class="balance-bar-track" aria-hidden="true">
-                  <div id="live-balance-fill" class="balance-bar-fill" style="width: 81%;"></div>
+            <div class="stage-top-hud">
+              <div id="objective-strip" class="objective-strip" aria-label="Level Objectives and Balance Progress">
+                <span id="final-challenge-badge" class="final-challenge-badge" hidden>FINAL CHALLENGE &middot; EXPERT</span>
+                <div class="balance-meter-wrap">
+                  <span class="objective-kicker">LIVE BALANCE</span>
+                  <div class="balance-bar-track" aria-hidden="true">
+                    <div id="live-balance-fill" class="balance-bar-fill" style="width: 81%;"></div>
+                  </div>
+                  <span id="live-balance-label" class="objective-value">81% / 90%</span>
                 </div>
-                <span id="live-balance-label" class="objective-value">81% / 90%</span>
+
+                <div class="objective-pills">
+                  <span class="charge-legend" aria-label="Node charge colors">
+                    <span class="charge-chip charge-chip--pos">+ TEAL</span>
+                    <span class="charge-chip charge-chip--neg">&minus; GOLD</span>
+                  </span>
+                  <span id="obj-charges" class="obj-pill is-done">CHARGES VALID</span>
+                  <span id="obj-balance" class="obj-pill">BALANCE &ge;90%</span>
+                  <span id="obj-stability" class="obj-pill is-done">STABILITY &ge;80%</span>
+                  <span id="obj-accuracy" class="obj-pill is-done" hidden>ACCURACY &ge;70%</span>
+                  <span id="obj-moves" class="obj-pill" hidden>MOVES 0/2</span>
+                  <span id="obj-tilts" class="obj-pill">TILTS 0/2</span>
+                  <span id="obj-hold" class="obj-pill">HOLD 0.0/1.5s</span>
+                </div>
               </div>
 
-              <div class="objective-pills">
-                <span class="charge-legend" aria-label="Node charge colors">
-                  <span class="charge-chip charge-chip--pos">+ TEAL</span>
-                  <span class="charge-chip charge-chip--neg">&minus; GOLD</span>
-                </span>
-                <span id="obj-charges" class="obj-pill is-done">CHARGES VALID</span>
-                <span id="obj-balance" class="obj-pill">BALANCE &ge;90%</span>
-                <span id="obj-stability" class="obj-pill is-done">STABILITY &ge;80%</span>
-                <span id="obj-accuracy" class="obj-pill is-done" hidden>ACCURACY &ge;70%</span>
-                <span id="obj-moves" class="obj-pill" hidden>MOVES 0/2</span>
-                <span id="obj-tilts" class="obj-pill">TILTS 0/2</span>
-                <span id="obj-hold" class="obj-pill">HOLD 0.0/1.5s</span>
-              </div>
-            </div>
-
-            <div class="stage-alert-stack">
+              <div class="stage-alert-stack">
               <div id="move-feedback" class="overload-banner valid-move-banner" role="status" aria-live="polite" hidden>
                 <span class="overload-dot" aria-hidden="true"></span>
                 <span id="move-feedback-text">VALID MOVE</span>
@@ -186,6 +187,7 @@
                 <span class="overload-dot" aria-hidden="true"></span>
                 <span id="overload-warning-text">OVERLOAD WARNING · REDUCE RAIL INCLINATION</span>
               </div>
+            </div>
             </div>
 
             <div id="level-intro-overlay" class="intro-overlay" hidden>
