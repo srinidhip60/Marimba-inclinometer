@@ -471,6 +471,45 @@ body {
   box-shadow: 0 8px 26px rgba(248, 113, 113, 0.3);
 }
 
+.valid-move-banner {
+  border-color: rgba(45, 212, 191, 0.62);
+  background: rgba(11, 36, 40, 0.9);
+  color: #ccfbf1;
+  box-shadow: 0 6px 22px rgba(45, 212, 191, 0.24);
+}
+
+.valid-move-banner .overload-dot {
+  background-color: var(--accent-teal);
+  box-shadow: 0 0 10px rgba(45, 212, 191, 0.9);
+}
+
+.charge-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.charge-chip {
+  font-family: var(--font-mono);
+  font-size: 0.54rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  padding: 2px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: rgba(10, 20, 38, 0.78);
+}
+
+.charge-chip--pos {
+  color: var(--accent-teal);
+  border-color: rgba(45, 212, 191, 0.42);
+}
+
+.charge-chip--neg {
+  color: var(--accent-gold);
+  border-color: rgba(230, 194, 122, 0.42);
+}
+
 .rhythm-banner {
   border-color: rgba(230, 194, 122, 0.62);
   background: rgba(26, 20, 14, 0.9);

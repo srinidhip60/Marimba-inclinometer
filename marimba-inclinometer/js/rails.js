@@ -696,7 +696,26 @@
         : isCaution
           ? PALETTE.gold
           : "rgba(155, 176, 202, 0.72)";
-      ctx.fillText(loadText, endBadgeX, endBadgeY + 13);
+      ctx.fillText(loadText, endBadgeX, endBadgeY + 12);
+
+      // Mini per-rail load distribution bar
+      const ratio = rail.maxSafeLoad > 0 ? Math.max(0, Math.min(1, rail.currentLoad / rail.maxSafeLoad)) : 0;
+      const barW = 32;
+      const barH = 3.5;
+      const barX = endBadgeX - barW * 0.5;
+      const barY = endBadgeY + 19;
+      ctx.fillStyle = "rgba(15, 28, 52, 0.85)";
+      drawRoundedRectPath(ctx, barX, barY, barW, barH, 1.75);
+      ctx.fill();
+      if (ratio > 0) {
+        ctx.fillStyle = isOverloaded
+          ? PALETTE.danger
+          : ratio >= 0.78
+            ? PALETTE.gold
+            : PALETTE.teal;
+        drawRoundedRectPath(ctx, barX, barY, Math.max(3, barW * ratio), barH, 1.75);
+        ctx.fill();
+      }
     }
 
     ctx.restore();

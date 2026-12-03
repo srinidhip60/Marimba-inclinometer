@@ -107,14 +107,24 @@
               </div>
 
               <div class="objective-pills">
+                <span class="charge-legend" aria-label="Node charge colors">
+                  <span class="charge-chip charge-chip--pos">+ TEAL</span>
+                  <span class="charge-chip charge-chip--neg">&minus; GOLD</span>
+                </span>
                 <span id="obj-charges" class="obj-pill is-done">CHARGES VALID</span>
                 <span id="obj-balance" class="obj-pill">BALANCE &ge;90%</span>
+                <span id="obj-stability" class="obj-pill is-done">STABILITY &ge;80%</span>
                 <span id="obj-tilts" class="obj-pill">TILTS 0/2</span>
                 <span id="obj-hold" class="obj-pill">HOLD 0.0/1.5s</span>
               </div>
             </div>
 
             <div class="stage-alert-stack">
+              <div id="move-feedback" class="overload-banner valid-move-banner" role="status" aria-live="polite" hidden>
+                <span class="overload-dot" aria-hidden="true"></span>
+                <span id="move-feedback-text">VALID MOVE</span>
+              </div>
+
               <div id="charge-conflict-warning" class="overload-banner conflict-banner" role="alert" aria-live="assertive" hidden>
                 <span class="overload-dot" aria-hidden="true"></span>
                 <span id="charge-conflict-warning-text">CHARGE CONFLICT · IDENTICAL CHARGES CANNOT SHARE A RAIL</span>
@@ -262,7 +272,7 @@
               <button type="button" class="level-slot" role="listitem" data-action="select-level" data-level-id="3">
                 <span class="level-index">03</span>
                 <span class="level-name">Charged Node Challenge</span>
-                <span class="level-status">Intermediate</span>
+                <span class="level-status">Medium</span>
               </button>
               <button type="button" class="level-slot" role="listitem" data-action="select-level" data-level-id="4">
                 <span class="level-index">04</span>

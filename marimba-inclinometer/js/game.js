@@ -87,6 +87,8 @@
       chargeConflictWarning: "",
       moveWarning: "",
       moveWarningTimer: 0,
+      moveFeedback: "",
+      moveFeedbackTimer: 0,
       affectedRailIds: [],
       draggedNodeId: null,
       selectedNodeId: null,
@@ -135,10 +137,13 @@
     chargeConflictWarningText: null,
     rhythmWarning: null,
     rhythmWarningText: null,
+    moveFeedback: null,
+    moveFeedbackText: null,
     liveBalanceFill: null,
     liveBalanceLabel: null,
     objCharges: null,
     objBalance: null,
+    objStability: null,
     objTilts: null,
     objHold: null,
     levelIntroOverlay: null,
@@ -188,10 +193,13 @@
     dom.chargeConflictWarningText = document.getElementById("charge-conflict-warning-text");
     dom.rhythmWarning = document.getElementById("rhythm-warning");
     dom.rhythmWarningText = document.getElementById("rhythm-warning-text");
+    dom.moveFeedback = document.getElementById("move-feedback");
+    dom.moveFeedbackText = document.getElementById("move-feedback-text");
     dom.liveBalanceFill = document.getElementById("live-balance-fill");
     dom.liveBalanceLabel = document.getElementById("live-balance-label");
     dom.objCharges = document.getElementById("obj-charges");
     dom.objBalance = document.getElementById("obj-balance");
+    dom.objStability = document.getElementById("obj-stability");
     dom.objTilts = document.getElementById("obj-tilts");
     dom.objHold = document.getElementById("obj-hold");
     dom.levelIntroOverlay = document.getElementById("level-intro-overlay");
@@ -380,6 +388,11 @@
     );
   }
 
+  function showValidMoveFeedback(message, durationSec) {
+    gameState.gameplay.moveFeedback = message || "";
+    gameState.gameplay.moveFeedbackTimer = message ? Number(durationSec) || 1.6 : 0;
+  }
+
   function applyMoveOutcome(result, node) {
     if (!result) {
       return result;
@@ -389,10 +402,17 @@
         playerState.recordMove();
         scoringSystem.recordMove(false);
         gameState.gameplay.moves = playerState.moves;
+        const railLabel =
+          (result.validation && result.validation.railLabel) ||
+          (node && (node.assignedRail || node.railId)) ||
+          "RAIL";
+        const chargeLabel = node && node.charge > 0 ? "TEAL (+)" : "GOLD (−)";
+        showValidMoveFeedback(`VALID MOVE · ${chargeLabel} ASSIGNED TO ${railLabel}`, 1.6);
       }
       showMoveWarning("", 0);
     } else if (result.rejected) {
       collisionManager.recordBlockedMove();
+      showValidMoveFeedback("", 0);
       showMoveWarning(
         (result.validation && result.validation.warning) || "INVALID MOVE BLOCKED",
         3.0
@@ -649,7 +669,7 @@
     if (action === "select-level") {
       const levelId = Number(actionEl.getAttribute("data-level-id")) || 1;
       gameState.gameplay.levelSelectNotice = "";
-      startGameplay(levelId, { showIntro: levelId <= 2 });
+      startGameplay(levelId, { showIntro: levelId <= 3 });
       return;
     }
 
@@ -662,9 +682,12 @@
       if (gameState.gameplay.level === 1) {
         gameState.gameplay.levelSelectNotice = "";
         startGameplay(2, { showIntro: true });
+      } else if (gameState.gameplay.level === 2) {
+        gameState.gameplay.levelSelectNotice = "";
+        startGameplay(3, { showIntro: true });
       } else {
         gameState.gameplay.levelSelectNotice =
-          "LEVEL 02 COMPLETED · LEVEL 03 COMING IN NEXT PHASE";
+          "LEVEL 03 COMPLETED · LEVEL 04 COMING IN NEXT PHASE";
         syncLevelSelectUI();
         setGameState(GAME_STATES.LEVEL_SELECT);
       }
@@ -987,10 +1010,19 @@
         dom.rhythmWarningText.textContent = gameState.gameplay.rhythmWarning;
       }
     }
+    if (dom.moveFeedback) {
+      const showMoveFb =
+        Boolean(gameState.gameplay.moveFeedback) && !gameState.gameplay.hasChargeConflict && !gameState.gameplay.moveWarning;
+      dom.moveFeedback.hidden = !showMoveFb;
+      if (dom.moveFeedbackText && gameState.gameplay.moveFeedback) {
+        dom.moveFeedbackText.textContent = gameState.gameplay.moveFeedback;
+      }
+    }
 
     const target = gameState.gameplay.targetBalance || {};
     const minBalance = (target.targetPercent || 100) - (target.tolerancePercent || 10);
     const minPerRail = Number(target.minPerRailBalance) || 0;
+    const minStability = Number(target.minStabilityPercent) || 0;
     const reqMoves = Number(target.requiredNodeMoves) || 0;
     const reqTilts = Number(target.requiredInclinometerAdjustments) || 0;
     const reqHold = Number(levelCompletion.requiredHoldSec) || 1.5;
@@ -1000,6 +1032,8 @@
       !minPerRail ||
       gameState.gameplay.rails.every((r) => (Number(r.balancePercent) || 0) >= minPerRail);
     const balanceOk = gameState.gameplay.balance >= minBalance && allRailsOk;
+    const stabilityOk =
+      !minStability || gameState.gameplay.stabilityPercent >= minStability;
     const movesOk = gameState.gameplay.moves >= reqMoves;
     const tiltsOk = gameState.gameplay.inclinometerAdjustments >= reqTilts;
 
@@ -1026,6 +1060,14 @@
         : `BALANCE ≥${minBalance}%`;
       dom.objBalance.classList.toggle("is-done", balanceOk && movesOk);
       dom.objBalance.classList.toggle("is-alert", isOverloaded);
+    }
+    if (dom.objStability) {
+      dom.objStability.hidden = !minStability;
+      if (minStability) {
+        dom.objStability.textContent = `STABILITY ≥${minStability}%`;
+        dom.objStability.classList.toggle("is-done", stabilityOk && !isOverloaded);
+        dom.objStability.classList.toggle("is-alert", !stabilityOk || isOverloaded);
+      }
     }
     if (dom.objTilts) {
       const shownTilts = Math.min(reqTilts, gameState.gameplay.inclinometerAdjustments);
@@ -1125,6 +1167,8 @@
     gameState.gameplay.hoveredNodeId = null;
     gameState.gameplay.moveWarning = "";
     gameState.gameplay.moveWarningTimer = 0;
+    gameState.gameplay.moveFeedback = "";
+    gameState.gameplay.moveFeedbackTimer = 0;
     gameState.gameplay.stageTime = 0;
     gameState.gameplay.rails = runtime.rails;
     gameState.gameplay.nodes = runtime.nodes;
@@ -1453,6 +1497,16 @@
         }
       }
 
+      if (gameState.gameplay.moveFeedbackTimer > 0) {
+        gameState.gameplay.moveFeedbackTimer = Math.max(
+          0,
+          gameState.gameplay.moveFeedbackTimer - deltaTime
+        );
+        if (gameState.gameplay.moveFeedbackTimer === 0) {
+          gameState.gameplay.moveFeedback = "";
+        }
+      }
+
       if (gameState.gameplay.rhythmWarningTimer > 0) {
         gameState.gameplay.rhythmWarningTimer = Math.max(
           0,
@@ -1489,14 +1543,18 @@
         const target = gameState.gameplay.targetBalance || {};
         const minBalance = (target.targetPercent || 100) - (target.tolerancePercent || 10);
         const minPerRail = Number(target.minPerRailBalance) || 0;
+        const minStability = Number(target.minStabilityPercent) || 0;
         const allRailsOk =
           !minPerRail ||
           gameState.gameplay.rails.every((r) => (Number(r.balancePercent) || 0) >= minPerRail);
+        const stabilityOk =
+          !minStability || gameState.gameplay.stabilityPercent >= minStability;
         const reqMoves = Number(target.requiredNodeMoves) || 0;
         const reqTilts = Number(target.requiredInclinometerAdjustments) || 0;
         const readyForHold =
           gameState.gameplay.balance >= minBalance &&
           allRailsOk &&
+          stabilityOk &&
           !gameState.gameplay.isOverloaded &&
           !gameState.gameplay.hasChargeConflict &&
           gameState.gameplay.moves >= reqMoves &&
