@@ -211,6 +211,8 @@
       feedbackTimer: 0,
       feedbackPulse: 0,
       feedbackMessage: "",
+      lastPrecisionLabel: "",
+      lastOffsetMs: 0,
       holdCheckCooldown: 0,
       totalAttempts: 0,
       successfulHits: 0,
@@ -277,6 +279,8 @@
     rhythmState.feedbackTimer = 0;
     rhythmState.feedbackPulse = 0;
     rhythmState.feedbackMessage = "";
+    rhythmState.lastPrecisionLabel = "";
+    rhythmState.lastOffsetMs = 0;
     rhythmState.holdCheckCooldown = 0;
     rhythmState.totalAttempts = 0;
     rhythmState.successfulHits = 0;
@@ -522,6 +526,8 @@
 
     const metrics = computeCycleMetrics(rhythmState, opts.elapsedSec);
     const recordAttempt = opts.recordAttempt !== false;
+    const offsetMs = Math.round(metrics.timingOffsetSec * 1000);
+    const signedMs = `${offsetMs >= 0 ? "+" : ""}${offsetMs}ms`;
 
     if (!rhythmState.enabled || rhythmState.penaltyMode === "free") {
       return {
@@ -532,6 +538,7 @@
         penaltyPoints: 0,
         mode: "free",
         timingOffsetSec: metrics.timingOffsetSec,
+        precisionLabel: "",
         countdownSec: metrics.countdownSec,
         status: "FREE",
         message: "",
@@ -540,6 +547,14 @@
     }
 
     if (metrics.inTimingWindow) {
+      const precisionGrade =
+        metrics.offBeatProximity >= 0.72
+          ? "PERFECT"
+          : metrics.offBeatProximity >= 0.4
+            ? "GREAT"
+            : "GOOD";
+      const precisionLabel = `${precisionGrade} ${signedMs}`;
+
       if (recordAttempt) {
         rhythmState.totalAttempts += 1;
         rhythmState.successfulHits += 1;
@@ -552,7 +567,9 @@
         rhythmState.feedbackTimer = RHYTHM_CFG.feedbackDurationSec;
         rhythmState.feedbackPulse = 1.0;
         rhythmState.feedbackMessage =
-          rhythmState.streak >= 3 ? `ON-BEAT ×${rhythmState.streak}` : "ON-BEAT SYNC";
+          rhythmState.streak >= 3 ? `ON-BEAT ×${rhythmState.streak}` : precisionGrade;
+        rhythmState.lastPrecisionLabel = precisionLabel;
+        rhythmState.lastOffsetMs = offsetMs;
         calculateRhythmAccuracy(rhythmState);
         rhythmState.lastSoundCue = audioPlaceholders.playPercussionCue(
           "success",
@@ -569,9 +586,10 @@
         penaltyPoints: 0,
         mode: rhythmState.penaltyMode,
         timingOffsetSec: metrics.timingOffsetSec,
+        precisionLabel,
         countdownSec: metrics.countdownSec,
         status: "HIT",
-        message: "ON-BEAT ADJUSTMENT ACCEPTED",
+        message: `${precisionLabel} · ADJUSTMENT ACCEPTED`,
         soundCue: "success",
       };
     }
@@ -579,9 +597,10 @@
     // Outside allowed off-beat timing window
     const isReject = rhythmState.penaltyMode === "reject";
     const penaltyPoints = Number(rhythmState.penaltyPoints) || 0;
+    const precisionLabel = `${offsetMs < 0 ? "EARLY" : "LATE"} ${signedMs}`;
     const warningMsg = isReject
-      ? `DAMPENER ACTIVE · ADJUST ON THE OFF-BEAT PULSE (${metrics.countdownSec.toFixed(2)}s)`
-      : `OFF-TIMING ADJUSTMENT · -${penaltyPoints} PTS — WAIT FOR TEAL OFF-BEAT WINDOW`;
+      ? `DAMPENER ACTIVE (${precisionLabel}) · ADJUST ON OFF-BEAT PULSE (${metrics.countdownSec.toFixed(2)}s)`
+      : `OFF-TIMING (${precisionLabel}) · -${penaltyPoints} PTS — WAIT FOR TEAL OFF-BEAT WINDOW`;
 
     if (recordAttempt) {
       rhythmState.totalAttempts += 1;
@@ -591,6 +610,8 @@
       rhythmState.feedbackTimer = RHYTHM_CFG.feedbackDurationSec;
       rhythmState.feedbackPulse = 1.0;
       rhythmState.feedbackMessage = isReject ? "DAMPENED" : "OFF-TIMING";
+      rhythmState.lastPrecisionLabel = precisionLabel;
+      rhythmState.lastOffsetMs = offsetMs;
       calculateRhythmAccuracy(rhythmState);
       rhythmState.lastSoundCue = audioPlaceholders.playPercussionCue(
         isReject ? "reject" : "miss",
@@ -607,6 +628,7 @@
       penaltyPoints,
       mode: rhythmState.penaltyMode,
       timingOffsetSec: metrics.timingOffsetSec,
+      precisionLabel,
       countdownSec: metrics.countdownSec,
       status: isReject ? "MISS_REJECT" : "MISS_PENALTY",
       message: warningMsg,
@@ -762,12 +784,26 @@
     ctx.lineWidth = 1;
     ctx.stroke();
 
-    // Subtle track caption above bar
+    // Subtle track caption above bar with live precision / dampener guard feedback
     ctx.font = "600 8px 'JetBrains Mono', Consolas, monospace";
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
-    ctx.fillStyle = "rgba(155, 176, 202, 0.72)";
-    ctx.fillText(isEnabled ? "OFF-BEAT DAMPENER WINDOW" : "TEMPO GUIDE (FREE)", trackX, panelY + 9);
+    const captionText =
+      (isSuccess || isFailure) && rhythmState.lastPrecisionLabel
+        ? rhythmState.lastPrecisionLabel
+        : !isEnabled
+          ? "TEMPO GUIDE (FREE)"
+          : rhythmState.penaltyMode === "reject" && !inWindow
+            ? "DAMPENER GUARD ACTIVE · WAIT"
+            : "OFF-BEAT DAMPENER WINDOW";
+    ctx.fillStyle = isFailure
+      ? PALETTE.danger
+      : isSuccess
+        ? PALETTE.teal
+        : rhythmState.penaltyMode === "reject" && !inWindow && isEnabled
+          ? "rgba(248, 113, 113, 0.85)"
+          : "rgba(155, 176, 202, 0.72)";
+    ctx.fillText(captionText, trackX, panelY + 9);
 
     // 4. Timing Countdown & Feedback Readout
     const readoutX = trackX + trackW + 14;

@@ -144,6 +144,7 @@
     objCharges: null,
     objBalance: null,
     objStability: null,
+    objAccuracy: null,
     objTilts: null,
     objHold: null,
     levelIntroOverlay: null,
@@ -200,6 +201,7 @@
     dom.objCharges = document.getElementById("obj-charges");
     dom.objBalance = document.getElementById("obj-balance");
     dom.objStability = document.getElementById("obj-stability");
+    dom.objAccuracy = document.getElementById("obj-accuracy");
     dom.objTilts = document.getElementById("obj-tilts");
     dom.objHold = document.getElementById("obj-hold");
     dom.levelIntroOverlay = document.getElementById("level-intro-overlay");
@@ -669,7 +671,7 @@
     if (action === "select-level") {
       const levelId = Number(actionEl.getAttribute("data-level-id")) || 1;
       gameState.gameplay.levelSelectNotice = "";
-      startGameplay(levelId, { showIntro: levelId <= 3 });
+      startGameplay(levelId, { showIntro: levelId <= 4 });
       return;
     }
 
@@ -685,9 +687,12 @@
       } else if (gameState.gameplay.level === 2) {
         gameState.gameplay.levelSelectNotice = "";
         startGameplay(3, { showIntro: true });
+      } else if (gameState.gameplay.level === 3) {
+        gameState.gameplay.levelSelectNotice = "";
+        startGameplay(4, { showIntro: true });
       } else {
         gameState.gameplay.levelSelectNotice =
-          "LEVEL 03 COMPLETED · LEVEL 04 COMING IN NEXT PHASE";
+          "LEVEL 04 COMPLETED · LEVEL 05 COMING IN NEXT PHASE";
         syncLevelSelectUI();
         setGameState(GAME_STATES.LEVEL_SELECT);
       }
@@ -1023,6 +1028,7 @@
     const minBalance = (target.targetPercent || 100) - (target.tolerancePercent || 10);
     const minPerRail = Number(target.minPerRailBalance) || 0;
     const minStability = Number(target.minStabilityPercent) || 0;
+    const minAccuracy = Number(target.minRhythmAccuracy) || 0;
     const reqMoves = Number(target.requiredNodeMoves) || 0;
     const reqTilts = Number(target.requiredInclinometerAdjustments) || 0;
     const reqHold = Number(levelCompletion.requiredHoldSec) || 1.5;
@@ -1034,6 +1040,8 @@
     const balanceOk = gameState.gameplay.balance >= minBalance && allRailsOk;
     const stabilityOk =
       !minStability || gameState.gameplay.stabilityPercent >= minStability;
+    const accuracyOk =
+      !minAccuracy || gameState.gameplay.rhythmAccuracy >= minAccuracy;
     const movesOk = gameState.gameplay.moves >= reqMoves;
     const tiltsOk = gameState.gameplay.inclinometerAdjustments >= reqTilts;
 
@@ -1067,6 +1075,14 @@
         dom.objStability.textContent = `STABILITY ≥${minStability}%`;
         dom.objStability.classList.toggle("is-done", stabilityOk && !isOverloaded);
         dom.objStability.classList.toggle("is-alert", !stabilityOk || isOverloaded);
+      }
+    }
+    if (dom.objAccuracy) {
+      dom.objAccuracy.hidden = !minAccuracy;
+      if (minAccuracy) {
+        dom.objAccuracy.textContent = `ACCURACY ≥${minAccuracy}%`;
+        dom.objAccuracy.classList.toggle("is-done", accuracyOk);
+        dom.objAccuracy.classList.toggle("is-alert", !accuracyOk);
       }
     }
     if (dom.objTilts) {
@@ -1544,17 +1560,21 @@
         const minBalance = (target.targetPercent || 100) - (target.tolerancePercent || 10);
         const minPerRail = Number(target.minPerRailBalance) || 0;
         const minStability = Number(target.minStabilityPercent) || 0;
+        const minAccuracy = Number(target.minRhythmAccuracy) || 0;
         const allRailsOk =
           !minPerRail ||
           gameState.gameplay.rails.every((r) => (Number(r.balancePercent) || 0) >= minPerRail);
         const stabilityOk =
           !minStability || gameState.gameplay.stabilityPercent >= minStability;
+        const accuracyOk =
+          !minAccuracy || gameState.gameplay.rhythmAccuracy >= minAccuracy;
         const reqMoves = Number(target.requiredNodeMoves) || 0;
         const reqTilts = Number(target.requiredInclinometerAdjustments) || 0;
         const readyForHold =
           gameState.gameplay.balance >= minBalance &&
           allRailsOk &&
           stabilityOk &&
+          accuracyOk &&
           !gameState.gameplay.isOverloaded &&
           !gameState.gameplay.hasChargeConflict &&
           gameState.gameplay.moves >= reqMoves &&
