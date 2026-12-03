@@ -514,6 +514,45 @@
       drawChevron(ctx, cx, -halfThick - 8, 4.4, primaryAccent, pulse);
     });
 
+    // 8b. Acoustic dampener zones along dampener-equipped rails
+    if (rail.dampener && rail.dampener.enabled) {
+      const dampActive = Boolean(rail.dampener.isActive);
+      const dampArmed = Boolean(rail.dampener.isArmed);
+      const dampPulse = typeof rail.dampener.pulseLevel === "number" ? rail.dampener.pulseLevel : 0.2;
+      const dampColor = dampActive
+        ? `rgba(45, 212, 191, ${(0.45 + dampPulse * 0.4).toFixed(3)})`
+        : dampArmed
+          ? `rgba(230, 194, 122, ${(0.3 + dampPulse * 0.35).toFixed(3)})`
+          : "rgba(148, 179, 214, 0.24)";
+
+      [-0.36, 0.36].forEach((zoneNorm) => {
+        const zx = zoneNorm * (length - 120);
+        const zw = 52;
+        const zh = rail.thickness + 8;
+
+        drawRoundedRectPath(ctx, zx - zw * 0.5, -zh * 0.5, zw, zh, 5);
+        ctx.fillStyle = dampActive
+          ? "rgba(45, 212, 191, 0.14)"
+          : dampArmed
+            ? "rgba(230, 194, 122, 0.1)"
+            : "rgba(15, 28, 52, 0.32)";
+        ctx.fill();
+        ctx.strokeStyle = dampColor;
+        ctx.lineWidth = dampActive ? 1.7 : 1.1;
+        ctx.stroke();
+
+        // Acoustic dampener felt bar ticks
+        [-14, 0, 14].forEach((tx) => {
+          ctx.beginPath();
+          ctx.moveTo(zx + tx, -halfThick - 2);
+          ctx.lineTo(zx + tx, halfThick + 2);
+          ctx.strokeStyle = dampColor;
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+        });
+      });
+    }
+
     // 9. Clear START indicator (Teal entry halo + ring + origin chevron)
     const startX = -halfLen + halfThick;
     const startGlow = ctx.createRadialGradient(startX, 0, 1, startX, 0, 16);

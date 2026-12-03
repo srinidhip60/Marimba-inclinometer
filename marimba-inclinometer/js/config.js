@@ -195,9 +195,24 @@
     LOCKED: "locked",
   });
 
+  const RHYTHM_CONFIG = Object.freeze({
+    defaultBpm: 92,
+    defaultActiveWindowSec: 0.35,
+    defaultOffBeatOffset: 0.5,
+    holdCheckCooldownSec: 0.32,
+    feedbackDurationSec: 0.8,
+    percussionCues: Object.freeze({
+      beat: Object.freeze({ cue: "marimba-downbeat-woodblock", pitchHz: 220, gain: 0.14 }),
+      offbeat: Object.freeze({ cue: "marimba-offbeat-chime", pitchHz: 330, gain: 0.16 }),
+      success: Object.freeze({ cue: "marimba-harmonic-resonance", pitchHz: 523.25, gain: 0.26 }),
+      miss: Object.freeze({ cue: "marimba-dampened-thud", pitchHz: 146.83, gain: 0.22 }),
+      reject: Object.freeze({ cue: "marimba-muted-clack", pitchHz: 110, gain: 0.25 }),
+    }),
+  });
+
   const GAME_CONFIG = Object.freeze({
     title: "MARIMBA INCLINOMETER",
-    phase: 9,
+    phase: 10,
     totalLevels: 5,
     stage: Object.freeze({
       logicalWidth: LOGICAL_WIDTH,
@@ -211,6 +226,7 @@
     palette: PALETTE,
     chargeTypes: CHARGE_TYPES,
     nodeMovementStates: NODE_MOVEMENT_STATES,
+    rhythm: RHYTHM_CONFIG,
     difficultyTiers: DIFFICULTY_TIERS,
     defaultSettings: DEFAULT_SETTINGS,
     scoring: SCORING_CONFIG,
@@ -231,6 +247,7 @@
     PALETTE,
     CHARGE_TYPES,
     NODE_MOVEMENT_STATES,
+    RHYTHM_CONFIG,
     DIFFICULTY_TIERS,
     DEFAULT_SETTINGS,
     SCORING_CONFIG,

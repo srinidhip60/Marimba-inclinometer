@@ -259,6 +259,29 @@ body {
   box-shadow: 0 8px 26px rgba(248, 113, 113, 0.3);
 }
 
+.rhythm-banner {
+  border-color: rgba(230, 194, 122, 0.62);
+  background: rgba(26, 20, 14, 0.9);
+  color: #fef3c7;
+  box-shadow: 0 6px 22px rgba(230, 194, 122, 0.22);
+}
+
+.rhythm-banner .overload-dot {
+  background-color: var(--accent-gold);
+  box-shadow: 0 0 10px rgba(230, 194, 122, 0.85);
+}
+
+.rhythm-banner.is-rejected {
+  border-color: rgba(248, 113, 113, 0.72);
+  background: rgba(42, 12, 22, 0.92);
+  color: #fecaca;
+}
+
+.rhythm-banner.is-rejected .overload-dot {
+  background-color: #f87171;
+  box-shadow: 0 0 10px rgba(248, 113, 113, 0.9);
+}
+
 .overload-banner[hidden] {
   display: none;
 }

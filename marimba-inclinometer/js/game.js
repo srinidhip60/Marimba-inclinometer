@@ -10,8 +10,9 @@
   const Environment = global.MarimbaEnvironment;
   const Inclinometer = global.MarimbaInclinometer;
   const Balancing = global.MarimbaBalancing;
+  const Rhythm = global.MarimbaRhythm;
 
-  if (!Config || !Rails || !Nodes || !Entities || !Levels || !State || !Environment || !Inclinometer || !Balancing) {
+  if (!Config || !Rails || !Nodes || !Entities || !Levels || !State || !Environment || !Inclinometer || !Balancing || !Rhythm) {
     console.error("Marimba Inclinometer: Required architecture modules failed to load.");
     return;
   }
@@ -31,6 +32,7 @@
   const settings = State.createGameSettings();
   const backgroundState = Environment.createBackgroundState();
   const inclinometer = Inclinometer.createInclinometer();
+  const rhythmState = Rhythm.createRhythmState();
 
   /**
    * Central game state coordinating Phase 3/4/5/6 modular architecture and rendering scene.
@@ -56,6 +58,7 @@
     levelCompletion,
     background: backgroundState,
     inclinometer,
+    rhythm: rhythmState,
     ambient: {
       inclinometerAngle: 0,
       pulseRings: backgroundState.pulseRings,
@@ -92,6 +95,10 @@
       score: 0,
       pitchAngleDeg: 0,
       rhythmStatus: "READY",
+      rhythmAccuracy: 100,
+      rhythmWarning: "",
+      rhythmWarningTimer: 0,
+      rhythmRejected: false,
       stageTime: 0,
       rails: [],
       nodes: [],
@@ -119,6 +126,8 @@
     overloadWarningText: null,
     chargeConflictWarning: null,
     chargeConflictWarningText: null,
+    rhythmWarning: null,
+    rhythmWarningText: null,
     levelSelectGrid: null,
     btnPause: null,
     pauseOverlay: null,
@@ -150,6 +159,8 @@
     dom.overloadWarningText = document.getElementById("overload-warning-text");
     dom.chargeConflictWarning = document.getElementById("charge-conflict-warning");
     dom.chargeConflictWarningText = document.getElementById("charge-conflict-warning-text");
+    dom.rhythmWarning = document.getElementById("rhythm-warning");
+    dom.rhythmWarningText = document.getElementById("rhythm-warning-text");
     dom.levelSelectGrid = document.getElementById("level-select-grid");
     dom.btnPause = document.getElementById("btn-pause");
     dom.pauseOverlay = document.getElementById("pause-overlay");
@@ -783,7 +794,23 @@
       dom.hudMoves.textContent = String(gameState.gameplay.moves);
     }
     if (dom.hudRhythm) {
-      dom.hudRhythm.textContent = isPaused ? "PAUSED" : gameState.gameplay.rhythmStatus;
+      if (isPaused) {
+        dom.hudRhythm.textContent = "PAUSED";
+      } else if (!rhythmState.enabled) {
+        dom.hudRhythm.textContent = "FREE";
+        applyStatusToneClass(dom.hudRhythm, "STABLE");
+      } else {
+        const acc = Rhythm.calculateRhythmAccuracy(rhythmState);
+        dom.hudRhythm.textContent = `${rhythmState.inTimingWindow ? "OPEN" : acc.grade} ${acc.accuracyPercent}%`;
+        applyStatusToneClass(
+          dom.hudRhythm,
+          rhythmState.feedbackType === "failure" || acc.accuracyPercent < 60
+            ? "OVERLOADED"
+            : rhythmState.inTimingWindow
+              ? "STABLE"
+              : "CAUTION"
+        );
+      }
     }
     if (dom.hudStagePill) {
       dom.hudStagePill.textContent =
@@ -802,6 +829,14 @@
       dom.chargeConflictWarning.hidden = !showConflictBanner;
       if (dom.chargeConflictWarningText && activeConflictText) {
         dom.chargeConflictWarningText.textContent = activeConflictText;
+      }
+    }
+    if (dom.rhythmWarning) {
+      const showRhythmWarning = Boolean(gameState.gameplay.rhythmWarning);
+      dom.rhythmWarning.hidden = !showRhythmWarning;
+      dom.rhythmWarning.classList.toggle("is-rejected", Boolean(gameState.gameplay.rhythmRejected));
+      if (dom.rhythmWarningText && gameState.gameplay.rhythmWarning) {
+        dom.rhythmWarningText.textContent = gameState.gameplay.rhythmWarning;
       }
     }
   }
@@ -825,6 +860,8 @@
     levelCompletion.beginLevel();
 
     collisionManager.updateSnapshot(runtime.rails, runtime.nodes, 0);
+    Rhythm.resetRhythmState(rhythmState, runtime.dampenerTiming);
+    Rhythm.updateDampener(rhythmState, runtime.rails, 0);
 
     gameState.gameplay.level = runtime.levelId;
     gameState.gameplay.levelCode = runtime.levelCode;
@@ -837,7 +874,11 @@
     gameState.gameplay.balance = runtime.targetBalance.targetPercent;
     gameState.gameplay.moves = playerState.moves;
     gameState.gameplay.score = scoringSystem.currentScore;
-    gameState.gameplay.rhythmStatus = runtime.dampenerTiming.enabled ? "ARMED" : "READY";
+    gameState.gameplay.rhythmStatus = runtime.dampenerTiming.enabled ? "ARMED" : "FREE";
+    gameState.gameplay.rhythmAccuracy = 100;
+    gameState.gameplay.rhythmWarning = "";
+    gameState.gameplay.rhythmWarningTimer = 0;
+    gameState.gameplay.rhythmRejected = false;
     gameState.gameplay.draggedNodeId = null;
     gameState.gameplay.selectedNodeId = null;
     gameState.gameplay.hoveredNodeId = null;
@@ -981,6 +1022,59 @@
     syncGameplayControlsUI();
   }
 
+  function showRhythmWarning(message, isRejected, durationSec) {
+    gameState.gameplay.rhythmWarning = message || "";
+    gameState.gameplay.rhythmRejected = Boolean(isRejected);
+    gameState.gameplay.rhythmWarningTimer = message ? Number(durationSec) || 2.0 : 0;
+  }
+
+  function updateRhythm(deltaTime) {
+    Rhythm.updateRhythm(rhythmState, deltaTime, settings);
+    const acc = Rhythm.calculateRhythmAccuracy(rhythmState);
+    gameState.gameplay.rhythmAccuracy = acc.accuracyPercent;
+    gameState.gameplay.rhythmStatus = !rhythmState.enabled
+      ? "FREE"
+      : rhythmState.inTimingWindow
+        ? "OPEN"
+        : acc.grade;
+    return rhythmState;
+  }
+
+  function updateDampener(deltaTime) {
+    return Rhythm.updateDampener(rhythmState, gameState.gameplay.rails, deltaTime);
+  }
+
+  function checkTimingWindow(options) {
+    return Rhythm.checkTimingWindow(rhythmState, {
+      settings,
+      ...(options || {}),
+    });
+  }
+
+  function calculateRhythmAccuracy() {
+    return Rhythm.calculateRhythmAccuracy(rhythmState);
+  }
+
+  function drawRhythmIndicator(ctx) {
+    Rhythm.drawRhythmIndicator(ctx, rhythmState, {
+      showGuides: settings.showGuides,
+    });
+  }
+
+  function evaluateInclinometerTiming() {
+    const timing = checkTimingWindow({ recordAttempt: true });
+    if (timing.status === "HIT") {
+      scoringSystem.recordMove(true);
+      showRhythmWarning("", false, 0);
+    } else if (timing.penalized) {
+      scoringSystem.recordRhythmPenalty(timing.penaltyPoints);
+      showRhythmWarning(timing.message, timing.rejected, 2.2);
+    }
+    gameState.gameplay.rhythmAccuracy = Rhythm.calculateRhythmAccuracy(rhythmState).accuracyPercent;
+    syncGameplayControlsUI();
+    return timing;
+  }
+
   function handleInclinometerInput(inputEvent) {
     if (!inputEvent || typeof inputEvent !== "object") {
       return false;
@@ -995,10 +1089,60 @@
       return false;
     }
 
+    if (rhythmState.enabled && !inputEvent.bypassTiming) {
+      if (inputEvent.type === "keydown" && !inputEvent.repeat) {
+        const key = String(inputEvent.key || "");
+        const lower = key.toLowerCase();
+        if (key === "ArrowLeft" || key === "ArrowRight" || lower === "a" || lower === "d") {
+          const timing = evaluateInclinometerTiming();
+          if (timing.rejected) {
+            return false;
+          }
+        }
+      } else if (
+        inputEvent.type === "pointerdown" &&
+        Inclinometer.isPointOnInclinometer(inclinometer, inputEvent.x, inputEvent.y)
+      ) {
+        const timing = evaluateInclinometerTiming();
+        if (timing.rejected) {
+          return false;
+        }
+      } else if (inputEvent.type === "wheel" && (Number(inputEvent.deltaY) || 0) !== 0) {
+        const timing = evaluateInclinometerTiming();
+        if (timing.rejected) {
+          return false;
+        }
+      } else if (inputEvent.type === "setAngle") {
+        const timing = evaluateInclinometerTiming();
+        if (timing.rejected) {
+          return false;
+        }
+      }
+    }
+
     return Inclinometer.handleInclinometerInput(inclinometer, inputEvent);
   }
 
   function updateInclinometer(deltaTime) {
+    const isHoldingTilt = Boolean(inclinometer.heldKeys.left || inclinometer.heldKeys.right);
+    if (rhythmState.enabled && isHoldingTilt) {
+      if (rhythmState.holdCheckCooldown <= 0) {
+        evaluateInclinometerTiming();
+        rhythmState.holdCheckCooldown = Config.RHYTHM_CONFIG.holdCheckCooldownSec;
+      }
+      if (rhythmState.penaltyMode === "reject" && !rhythmState.inTimingWindow) {
+        const savedLeft = inclinometer.heldKeys.left;
+        const savedRight = inclinometer.heldKeys.right;
+        inclinometer.heldKeys.left = false;
+        inclinometer.heldKeys.right = false;
+        Inclinometer.updateInclinometer(inclinometer, deltaTime, settings);
+        inclinometer.heldKeys.left = savedLeft;
+        inclinometer.heldKeys.right = savedRight;
+        syncSceneToInclinometer();
+        return inclinometer.currentAngleRad;
+      }
+    }
+
     Inclinometer.updateInclinometer(inclinometer, deltaTime, settings);
     syncSceneToInclinometer();
     return inclinometer.currentAngleRad;
@@ -1047,6 +1191,17 @@
         }
       }
 
+      if (gameState.gameplay.rhythmWarningTimer > 0) {
+        gameState.gameplay.rhythmWarningTimer = Math.max(
+          0,
+          gameState.gameplay.rhythmWarningTimer - deltaTime
+        );
+        if (gameState.gameplay.rhythmWarningTimer === 0) {
+          gameState.gameplay.rhythmWarning = "";
+          gameState.gameplay.rhythmRejected = false;
+        }
+      }
+
       gameState.gameplay.rails.forEach((rail) => {
         if (rail.conflictHighlightTimer > 0) {
           rail.conflictHighlightTimer = Math.max(0, rail.conflictHighlightTimer - deltaTime);
@@ -1056,6 +1211,8 @@
         }
       });
 
+      updateRhythm(deltaTime);
+      updateDampener(deltaTime);
       updateInclinometer(deltaTime);
       animateNodeMovement(deltaTime);
     }
@@ -1080,6 +1237,7 @@
       drawRails(ctx);
       drawNodes(ctx);
       drawInclinometer(ctx);
+      drawRhythmIndicator(ctx);
       drawHUD(ctx);
     } else {
       drawMenuAmbientScene(ctx);
@@ -1473,6 +1631,8 @@
     nodes: Nodes,
     Inclinometer,
     Balancing,
+    rhythm: Rhythm,
+    rhythmState,
     inclinometer,
     backgroundState,
     gameState,
@@ -1502,6 +1662,11 @@
     update: updateGame,
     updateBackground,
     updateInclinometer,
+    updateRhythm,
+    updateDampener,
+    checkTimingWindow,
+    calculateRhythmAccuracy,
+    drawRhythmIndicator,
     drawGame,
     draw: drawGame,
     drawBackground,

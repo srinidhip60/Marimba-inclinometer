@@ -202,6 +202,15 @@
         this.history.push({ type: "COLLISION_PENALTY", delta: -penalty });
       },
 
+      recordRhythmPenalty(customPenalty) {
+        const penalty =
+          typeof customPenalty === "number" && customPenalty >= 0
+            ? customPenalty
+            : 20;
+        this.penaltyPoints += penalty;
+        this.history.push({ type: "RHYTHM_PENALTY", delta: -penalty });
+      },
+
       calculateScore(balancePercent, movesUsed, elapsedSec, levelConfig) {
         const target = (levelConfig && levelConfig.targetBalance) || {};
         const parMoves = Math.max(1, Number(target.parMoves) || 8);

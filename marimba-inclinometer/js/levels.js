@@ -75,6 +75,8 @@
         beatIntervalSec: 60 / 84,
         activeWindowSec: 0.45,
         offBeatOffsetSec: 0.5,
+        penaltyMode: "free",
+        penaltyPoints: 0,
         phases: [],
       },
       targetBalance: {
@@ -143,8 +145,10 @@
         enabled: true,
         bpm: 92,
         beatIntervalSec: 60 / 92,
-        activeWindowSec: 0.35,
+        activeWindowSec: 0.38,
         offBeatOffsetSec: 0.5,
+        penaltyMode: "penalize",
+        penaltyPoints: 15,
         phases: [{ railIndex: 1, beatModulo: 2, activeBeat: 1 }],
       },
       targetBalance: {
@@ -225,8 +229,10 @@
         enabled: true,
         bpm: 100,
         beatIntervalSec: 60 / 100,
-        activeWindowSec: 0.3,
+        activeWindowSec: 0.32,
         offBeatOffsetSec: 0.5,
+        penaltyMode: "penalize",
+        penaltyPoints: 25,
         phases: [
           { railIndex: 1, beatModulo: 2, activeBeat: 1 },
           { railIndex: 2, beatModulo: 4, activeBeat: 3 },
@@ -313,6 +319,8 @@
         beatIntervalSec: 60 / 112,
         activeWindowSec: 0.28,
         offBeatOffsetSec: 0.5,
+        penaltyMode: "reject",
+        penaltyPoints: 35,
         phases: [
           { railIndex: 0, beatModulo: 2, activeBeat: 1 },
           { railIndex: 1, beatModulo: 3, activeBeat: 2 },
@@ -412,6 +420,8 @@
         beatIntervalSec: 60 / 124,
         activeWindowSec: 0.24,
         offBeatOffsetSec: 0.5,
+        penaltyMode: "reject",
+        penaltyPoints: 50,
         phases: [
           { railIndex: 0, beatModulo: 2, activeBeat: 1 },
           { railIndex: 1, beatModulo: 4, activeBeat: 1 },
