@@ -100,6 +100,14 @@
       introActive: false,
       completionSuccessTimer: 0,
       victoryCelebrationTime: 0,
+      overloadFailTimer: 0,
+      overloadFailLimitSec: 6.0,
+      isGameOver: false,
+      gameOverReason: "",
+      pendingConfirm: null,
+      liveScore: 0,
+      displayScore: 0,
+      scorePulseTimer: 0,
       levelSelectNotice: "",
       levelSelectNoticeWarning: false,
       currentLevelConfig: null,
@@ -127,11 +135,19 @@
     guidesInput: null,
     motionInput: null,
     hudLevel: null,
+    hudProgressFill: null,
+    hudProgressValue: null,
+    hudScore: null,
     hudBalance: null,
+    hudBalanceBar: null,
     hudLoad: null,
     hudStability: null,
+    hudStabilityBar: null,
+    hudNodes: null,
     hudMoves: null,
     hudRhythm: null,
+    hudRhythmBar: null,
+    hudAngle: null,
     hudStagePill: null,
     overloadWarning: null,
     overloadWarningText: null,
@@ -176,6 +192,14 @@
     levelTotalBestScore: null,
     btnPause: null,
     pauseOverlay: null,
+    confirmRestartOverlay: null,
+    confirmMenuOverlay: null,
+    gameOverOverlay: null,
+    gameOverReason: null,
+    gameOverBalance: null,
+    gameOverStability: null,
+    gameOverMoves: null,
+    gameOverAccuracy: null,
     screens: {},
   };
 
@@ -195,11 +219,19 @@
     dom.motionInput = document.getElementById("setting-motion");
 
     dom.hudLevel = document.getElementById("hud-level");
+    dom.hudProgressFill = document.getElementById("hud-progress-fill");
+    dom.hudProgressValue = document.getElementById("hud-progress-value");
+    dom.hudScore = document.getElementById("hud-score");
     dom.hudBalance = document.getElementById("hud-balance");
+    dom.hudBalanceBar = document.getElementById("hud-balance-bar");
     dom.hudLoad = document.getElementById("hud-load");
     dom.hudStability = document.getElementById("hud-stability");
+    dom.hudStabilityBar = document.getElementById("hud-stability-bar");
+    dom.hudNodes = document.getElementById("hud-nodes");
     dom.hudMoves = document.getElementById("hud-moves");
     dom.hudRhythm = document.getElementById("hud-rhythm");
+    dom.hudRhythmBar = document.getElementById("hud-rhythm-bar");
+    dom.hudAngle = document.getElementById("hud-angle");
     dom.hudStagePill = document.getElementById("hud-stage-pill");
     dom.overloadWarning = document.getElementById("overload-warning");
     dom.overloadWarningText = document.getElementById("overload-warning-text");
@@ -244,6 +276,14 @@
     dom.levelTotalBestScore = document.getElementById("level-total-best-score");
     dom.btnPause = document.getElementById("btn-pause");
     dom.pauseOverlay = document.getElementById("pause-overlay");
+    dom.confirmRestartOverlay = document.getElementById("confirm-restart-overlay");
+    dom.confirmMenuOverlay = document.getElementById("confirm-menu-overlay");
+    dom.gameOverOverlay = document.getElementById("game-over-overlay");
+    dom.gameOverReason = document.getElementById("gameover-reason");
+    dom.gameOverBalance = document.getElementById("gameover-balance");
+    dom.gameOverStability = document.getElementById("gameover-stability");
+    dom.gameOverMoves = document.getElementById("gameover-moves");
+    dom.gameOverAccuracy = document.getElementById("gameover-accuracy");
 
     Object.entries(SCREEN_ELEMENT_IDS).forEach(([stateKey, elementId]) => {
       dom.screens[stateKey] = document.getElementById(elementId);
@@ -744,10 +784,31 @@
     }
 
     if (action === "toggle-pause") {
+      gameState.gameplay.pendingConfirm = null;
       togglePause();
     } else if (action === "resume-gameplay") {
+      gameState.gameplay.pendingConfirm = null;
       resumeGameplay();
+    } else if (action === "request-restart") {
+      gameState.gameplay.pendingConfirm = "restart";
+      syncGameplayControlsUI();
+    } else if (action === "request-menu") {
+      gameState.gameplay.pendingConfirm = "menu";
+      syncGameplayControlsUI();
+    } else if (action === "confirm-restart") {
+      gameState.gameplay.pendingConfirm = null;
+      restartGameplay();
+    } else if (action === "confirm-menu") {
+      gameState.gameplay.pendingConfirm = null;
+      gameState.gameplay.levelSelectNotice = "";
+      gameState.gameplay.levelSelectNoticeWarning = false;
+      syncLevelSelectUI();
+      setGameState(GAME_STATES.MENU);
+    } else if (action === "cancel-confirm") {
+      gameState.gameplay.pendingConfirm = null;
+      syncGameplayControlsUI();
     } else if (action === "restart-gameplay") {
+      gameState.gameplay.pendingConfirm = null;
       restartGameplay();
     }
   }
@@ -775,6 +836,11 @@
     const state = gameState.currentState;
 
     if (event.key === "Escape") {
+      if (gameState.gameplay.pendingConfirm) {
+        gameState.gameplay.pendingConfirm = null;
+        syncGameplayControlsUI();
+        return;
+      }
       if (state === GAME_STATES.GAMEPLAY) {
         setGameState(GAME_STATES.PAUSED);
       } else if (state === GAME_STATES.PAUSED) {
@@ -1028,12 +1094,89 @@
     }
   }
 
+  function applyMiniBarTone(barEl, percent, statusOrTone) {
+    if (!barEl) {
+      return;
+    }
+    const clamped = Math.max(0, Math.min(100, Number(percent) || 0));
+    barEl.style.width = `${clamped}%`;
+    barEl.classList.remove("is-teal", "is-gold", "is-danger");
+    if (statusOrTone === "OVERLOADED" || statusOrTone === "OVERLOAD" || statusOrTone === "danger") {
+      barEl.classList.add("is-danger");
+    } else if (statusOrTone === "CAUTION" || statusOrTone === "HIGH" || statusOrTone === "gold") {
+      barEl.classList.add("is-gold");
+    } else {
+      barEl.classList.add("is-teal");
+    }
+  }
+
+  function computeLiveScore() {
+    if (levelCompletion.isCompleted) {
+      return Number(levelCompletion.finalScore || gameState.gameplay.score) || 0;
+    }
+    const bal = Math.max(0, Math.min(100, Number(gameState.gameplay.balance) || 0));
+    const basePart = Math.round((scoringSystem.baseScore || 0) * 0.25);
+    const balPart = Math.round((Config.SCORING_CONFIG.maxBalanceBonus * bal) / 100);
+    const rhythmPart = Number(scoringSystem.rhythmBonus) || 0;
+    const penalty = Number(scoringSystem.penaltyPoints) || 0;
+    return Math.max(0, basePart + balPart + rhythmPart - penalty);
+  }
+
+  function triggerGameOver(reason) {
+    if (gameState.gameplay.isGameOver || levelCompletion.isCompleted) {
+      return false;
+    }
+    const msg =
+      reason || "Sustained rail overload collapsed the acoustic switchback bridge.";
+    gameState.gameplay.isGameOver = true;
+    gameState.gameplay.gameOverReason = msg;
+    gameState.gameplay.pendingConfirm = null;
+    levelCompletion.markFailed(msg);
+    Rhythm.audioPlaceholders.playPercussionCue(
+      "failure",
+      settings,
+      gameState.gameplay.stageTime
+    );
+    syncGameplayControlsUI();
+    return true;
+  }
+
   function syncGameplayControlsUI() {
     const isPaused = gameState.currentState === GAME_STATES.PAUSED;
     const isOverloaded = Boolean(gameState.gameplay.isOverloaded);
+    const pendingConfirm = gameState.gameplay.pendingConfirm;
+    const isGameOver = Boolean(gameState.gameplay.isGameOver);
+    const progress = playerState.getProgressSummary();
 
     if (dom.pauseOverlay) {
-      dom.pauseOverlay.hidden = !isPaused;
+      dom.pauseOverlay.hidden = !isPaused || Boolean(pendingConfirm) || isGameOver;
+    }
+    if (dom.confirmRestartOverlay) {
+      dom.confirmRestartOverlay.hidden = pendingConfirm !== "restart";
+    }
+    if (dom.confirmMenuOverlay) {
+      dom.confirmMenuOverlay.hidden = pendingConfirm !== "menu";
+    }
+    if (dom.gameOverOverlay) {
+      const showGameOver = isGameOver && !isPaused && !pendingConfirm;
+      dom.gameOverOverlay.hidden = !showGameOver;
+      if (showGameOver) {
+        if (dom.gameOverReason) {
+          dom.gameOverReason.textContent = gameState.gameplay.gameOverReason;
+        }
+        if (dom.gameOverBalance) {
+          dom.gameOverBalance.textContent = `${gameState.gameplay.balance}%`;
+        }
+        if (dom.gameOverStability) {
+          dom.gameOverStability.textContent = `${gameState.gameplay.stabilityPercent}%`;
+        }
+        if (dom.gameOverMoves) {
+          dom.gameOverMoves.textContent = String(gameState.gameplay.moves);
+        }
+        if (dom.gameOverAccuracy) {
+          dom.gameOverAccuracy.textContent = `${gameState.gameplay.rhythmAccuracy}%`;
+        }
+      }
     }
 
     if (dom.btnPause) {
@@ -1042,18 +1185,34 @@
     }
 
     if (dom.hudLevel) {
-      dom.hudLevel.textContent = gameState.gameplay.levelLabel;
+      dom.hudLevel.textContent =
+        `${gameState.gameplay.levelCode} · ${gameState.gameplay.levelName.toUpperCase()}`;
+    }
+    if (dom.hudProgressValue) {
+      dom.hudProgressValue.textContent =
+        `${progress.completedCount}/${progress.totalLevels}`;
+    }
+    if (dom.hudProgressFill) {
+      dom.hudProgressFill.style.width = `${progress.percent}%`;
+    }
+    if (dom.hudScore) {
+      const targetLive = computeLiveScore();
+      gameState.gameplay.liveScore = targetLive;
+      const shownScore = Math.round(
+        Number(gameState.gameplay.displayScore != null ? gameState.gameplay.displayScore : targetLive) || 0
+      );
+      dom.hudScore.textContent = String(shownScore);
+      dom.hudScore.classList.toggle("is-updating", gameState.gameplay.scorePulseTimer > 0);
     }
     if (dom.hudBalance) {
+      const balTone = isOverloaded
+        ? "OVERLOADED"
+        : gameState.gameplay.balance < 75
+          ? "CAUTION"
+          : "STABLE";
       dom.hudBalance.textContent = `${gameState.gameplay.balance}%`;
-      applyStatusToneClass(
-        dom.hudBalance,
-        isOverloaded
-          ? "OVERLOADED"
-          : gameState.gameplay.balance < 75
-            ? "CAUTION"
-            : "STABLE"
-      );
+      applyStatusToneClass(dom.hudBalance, balTone);
+      applyMiniBarTone(dom.hudBalanceBar, gameState.gameplay.balance, balTone);
     }
     if (dom.hudLoad) {
       dom.hudLoad.textContent =
@@ -1064,6 +1223,21 @@
       dom.hudStability.textContent =
         `${gameState.gameplay.stabilityStatus} ${gameState.gameplay.stabilityPercent}%`;
       applyStatusToneClass(dom.hudStability, gameState.gameplay.stabilityStatus);
+      applyMiniBarTone(
+        dom.hudStabilityBar,
+        gameState.gameplay.stabilityPercent,
+        gameState.gameplay.stabilityStatus
+      );
+    }
+    if (dom.hudNodes) {
+      const nodes = gameState.gameplay.nodes || [];
+      const posCount = nodes.filter((n) => n.charge > 0).length;
+      const negCount = nodes.length - posCount;
+      dom.hudNodes.textContent = `${nodes.length} (${posCount}+/${negCount}−)`;
+      applyStatusToneClass(
+        dom.hudNodes,
+        gameState.gameplay.hasChargeConflict ? "OVERLOADED" : "STABLE"
+      );
     }
     if (dom.hudMoves) {
       dom.hudMoves.textContent = String(gameState.gameplay.moves);
@@ -1072,20 +1246,34 @@
       if (isPaused) {
         dom.hudRhythm.textContent = "PAUSED";
       } else if (!rhythmState.enabled) {
-        dom.hudRhythm.textContent = "FREE";
+        dom.hudRhythm.textContent = "FREE 100%";
         applyStatusToneClass(dom.hudRhythm, "STABLE");
+        applyMiniBarTone(dom.hudRhythmBar, 100, "STABLE");
       } else {
         const acc = Rhythm.calculateRhythmAccuracy(rhythmState);
-        dom.hudRhythm.textContent = `${rhythmState.inTimingWindow ? "OPEN" : acc.grade} ${acc.accuracyPercent}%`;
-        applyStatusToneClass(
-          dom.hudRhythm,
+        const rhythmTone =
           rhythmState.feedbackType === "failure" || acc.accuracyPercent < 60
             ? "OVERLOADED"
             : rhythmState.inTimingWindow
               ? "STABLE"
-              : "CAUTION"
-        );
+              : "CAUTION";
+        dom.hudRhythm.textContent = `${rhythmState.inTimingWindow ? "OPEN" : acc.grade} ${acc.accuracyPercent}%`;
+        applyStatusToneClass(dom.hudRhythm, rhythmTone);
+        applyMiniBarTone(dom.hudRhythmBar, acc.accuracyPercent, rhythmTone);
       }
+    }
+    if (dom.hudAngle) {
+      const ang = Number(inclinometer.currentAngleDeg) || 0;
+      const sign = ang > 0.05 ? "+" : "";
+      dom.hudAngle.textContent = `${sign}${ang.toFixed(1)}°`;
+      applyStatusToneClass(
+        dom.hudAngle,
+        isOverloaded || Math.abs(ang) >= 18
+          ? "OVERLOADED"
+          : Math.abs(ang) >= 10
+            ? "CAUTION"
+            : "STABLE"
+      );
     }
     if (dom.hudStagePill) {
       dom.hudStagePill.textContent =
@@ -1094,7 +1282,15 @@
     if (dom.overloadWarning) {
       dom.overloadWarning.hidden = !isOverloaded;
       if (dom.overloadWarningText && gameState.gameplay.overloadWarning) {
-        dom.overloadWarningText.textContent = gameState.gameplay.overloadWarning;
+        const remain = Math.max(
+          0,
+          (gameState.gameplay.overloadFailLimitSec || 6.0) -
+            (gameState.gameplay.overloadFailTimer || 0)
+        );
+        dom.overloadWarningText.textContent =
+          isOverloaded && !gameState.gameplay.introActive && !isGameOver
+            ? `${gameState.gameplay.overloadWarning} · ${remain.toFixed(1)}s`
+            : gameState.gameplay.overloadWarning;
       }
     }
     if (dom.chargeConflictWarning) {
@@ -1310,7 +1506,14 @@
     gameState.gameplay.introActive = Boolean(opts.showIntro);
     gameState.gameplay.completionSuccessTimer = 0;
     gameState.gameplay.victoryCelebrationTime = 0;
+    gameState.gameplay.overloadFailTimer = 0;
+    gameState.gameplay.isGameOver = false;
+    gameState.gameplay.gameOverReason = "";
+    gameState.gameplay.pendingConfirm = null;
     gameState.gameplay.score = scoringSystem.currentScore;
+    gameState.gameplay.liveScore = computeLiveScore();
+    gameState.gameplay.displayScore = gameState.gameplay.liveScore;
+    gameState.gameplay.scorePulseTimer = 0;
     gameState.gameplay.rhythmStatus = runtime.dampenerTiming.enabled ? "ARMED" : "FREE";
     gameState.gameplay.rhythmAccuracy = 100;
     gameState.gameplay.rhythmWarning = "";
@@ -1332,6 +1535,8 @@
     }
 
     resetInclinometer();
+    gameState.gameplay.liveScore = computeLiveScore();
+    gameState.gameplay.displayScore = gameState.gameplay.liveScore;
     syncGameplayControlsUI();
     syncCanvasCursor();
     return runtime;
@@ -1650,7 +1855,11 @@
       updateBackground(deltaTime);
     }
 
-    if (gameState.currentState === GAME_STATES.GAMEPLAY) {
+    if (
+      gameState.currentState === GAME_STATES.GAMEPLAY &&
+      !gameState.gameplay.pendingConfirm &&
+      !gameState.gameplay.isGameOver
+    ) {
       gameState.gameplay.stageTime += deltaTime * motionFactor;
 
       if (gameState.gameplay.moveWarningTimer > 0) {
@@ -1709,7 +1918,39 @@
         gameState.gameplay.victoryCelebrationTime += deltaTime * motionFactor;
       }
 
-      if (!gameState.gameplay.introActive && !levelCompletion.isCompleted) {
+      // Smooth animated score interpolation and highlight pulse
+      const desiredScore = computeLiveScore();
+      gameState.gameplay.liveScore = desiredScore;
+      const diff = desiredScore - (Number(gameState.gameplay.displayScore) || 0);
+      if (Math.abs(diff) >= 0.5) {
+        const stepFactor = Math.min(1, deltaTime * 10);
+        gameState.gameplay.displayScore += diff * stepFactor;
+        if (Math.abs(desiredScore - gameState.gameplay.displayScore) < 1) {
+          gameState.gameplay.displayScore = desiredScore;
+        }
+        gameState.gameplay.scorePulseTimer = 0.25;
+      } else if (gameState.gameplay.scorePulseTimer > 0) {
+        gameState.gameplay.scorePulseTimer = Math.max(
+          0,
+          gameState.gameplay.scorePulseTimer - deltaTime
+        );
+      }
+
+      if (!gameState.gameplay.introActive && !levelCompletion.isCompleted && !gameState.gameplay.isGameOver) {
+        // Track sustained structural overload for genuine Game Over condition
+        if (gameState.gameplay.isOverloaded) {
+          gameState.gameplay.overloadFailTimer += deltaTime;
+          if (gameState.gameplay.overloadFailTimer >= gameState.gameplay.overloadFailLimitSec) {
+            triggerGameOver("Sustained rail overload collapsed the acoustic switchback bridge.");
+            return;
+          }
+        } else if (gameState.gameplay.overloadFailTimer > 0) {
+          gameState.gameplay.overloadFailTimer = Math.max(
+            0,
+            gameState.gameplay.overloadFailTimer - deltaTime * 1.5
+          );
+        }
+
         const target = gameState.gameplay.targetBalance || {};
         const minBalance = (target.targetPercent || 100) - (target.tolerancePercent || 10);
         const minPerRail = Number(target.minPerRailBalance) || 0;
@@ -2314,6 +2555,7 @@
     setGameState,
     setScreen: setGameState,
     startGameplay,
+    triggerGameOver,
     isLevelUnlocked: (levelId) => playerState.isLevelUnlocked(levelId),
     getProgressSummary: () => playerState.getProgressSummary(),
     resetProgress: () => {

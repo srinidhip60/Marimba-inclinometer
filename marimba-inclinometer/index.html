@@ -53,46 +53,87 @@
         <!-- Gameplay Screen -->
         <section id="screen-gameplay" class="screen screen-gameplay" aria-labelledby="hud-title" hidden>
           <header class="gameplay-hud" aria-label="Gameplay HUD">
-            <div class="hud-brand">
-              <span class="eyebrow-dot" aria-hidden="true"></span>
-              <span id="hud-title" class="hud-brand-title">MARIMBA INCLINOMETER</span>
-              <span class="hud-divider" aria-hidden="true">/</span>
-              <span id="hud-level" class="hud-level">LEVEL 01</span>
+            <div class="hud-top-row">
+              <div class="hud-brand">
+                <span class="eyebrow-dot" aria-hidden="true"></span>
+                <span id="hud-title" class="hud-brand-title">MARIMBA INCLINOMETER</span>
+                <span class="hud-divider" aria-hidden="true">/</span>
+                <span id="hud-level" class="hud-level">LEVEL 01 &middot; BEGINNER BALANCE</span>
+              </div>
+
+              <div class="hud-campaign-meta" aria-label="Campaign Progress and Score">
+                <div class="hud-progress-chip">
+                  <span class="hud-chip-label">PROGRESS</span>
+                  <div class="hud-progress-track" aria-hidden="true">
+                    <div id="hud-progress-fill" class="hud-progress-fill" style="width: 0%;"></div>
+                  </div>
+                  <span id="hud-progress-value" class="hud-chip-value">0/5</span>
+                </div>
+                <div class="hud-score-chip">
+                  <span class="hud-chip-label">SCORE</span>
+                  <span id="hud-score" class="hud-score-value">0</span>
+                </div>
+              </div>
+
+              <div class="hud-controls" role="group" aria-label="Gameplay Controls">
+                <button type="button" id="btn-pause" class="btn-hud" data-action="toggle-pause">
+                  PAUSE
+                </button>
+                <button type="button" id="btn-restart" class="btn-hud" data-action="request-restart">
+                  RESTART
+                </button>
+                <button type="button" id="btn-gameplay-menu" class="btn-hud btn-hud--muted" data-action="request-menu">
+                  MENU
+                </button>
+              </div>
             </div>
 
             <div class="hud-metrics" aria-label="Stage Telemetry">
               <div class="hud-stat">
-                <span class="hud-stat-label">BALANCE</span>
-                <span id="hud-balance" class="hud-stat-value hud-stat-value--teal">100%</span>
+                <div class="hud-stat-head">
+                  <span class="hud-stat-label">BALANCE</span>
+                  <span id="hud-balance" class="hud-stat-value hud-stat-value--teal">100%</span>
+                </div>
+                <div class="hud-mini-track" aria-hidden="true">
+                  <div id="hud-balance-bar" class="hud-mini-fill is-teal" style="width: 100%;"></div>
+                </div>
               </div>
+
               <div class="hud-stat">
-                <span class="hud-stat-label">LOAD</span>
-                <span id="hud-load" class="hud-stat-value hud-stat-value--teal">NORMAL</span>
+                <div class="hud-stat-head">
+                  <span class="hud-stat-label">LOAD STABILITY</span>
+                  <span id="hud-stability" class="hud-stat-value hud-stat-value--teal">STABLE 100%</span>
+                </div>
+                <div class="hud-mini-track" aria-hidden="true">
+                  <div id="hud-stability-bar" class="hud-mini-fill is-teal" style="width: 100%;"></div>
+                </div>
+                <span id="hud-load" class="hud-stat-sub">NORMAL 0.0/0.0</span>
               </div>
-              <div class="hud-stat">
-                <span class="hud-stat-label">STABILITY</span>
-                <span id="hud-stability" class="hud-stat-value hud-stat-value--teal">STABLE 100%</span>
+
+              <div class="hud-stat hud-stat--compact">
+                <span class="hud-stat-label">NODES</span>
+                <span id="hud-nodes" class="hud-stat-value hud-stat-value--teal">2 (+1/&minus;1)</span>
               </div>
-              <div class="hud-stat">
+
+              <div class="hud-stat hud-stat--compact">
                 <span class="hud-stat-label">MOVES</span>
                 <span id="hud-moves" class="hud-stat-value">0</span>
               </div>
-              <div class="hud-stat">
-                <span class="hud-stat-label">RHYTHM</span>
-                <span id="hud-rhythm" class="hud-stat-value hud-stat-value--gold">READY</span>
-              </div>
-            </div>
 
-            <div class="hud-controls" role="group" aria-label="Gameplay Controls">
-              <button type="button" id="btn-pause" class="btn-hud" data-action="toggle-pause">
-                PAUSE
-              </button>
-              <button type="button" id="btn-restart" class="btn-hud" data-action="restart-gameplay">
-                RESTART
-              </button>
-              <button type="button" id="btn-gameplay-menu" class="btn-hud btn-hud--muted" data-action="navigate" data-screen="MENU">
-                MENU
-              </button>
+              <div class="hud-stat">
+                <div class="hud-stat-head">
+                  <span class="hud-stat-label">RHYTHM</span>
+                  <span id="hud-rhythm" class="hud-stat-value hud-stat-value--gold">READY 100%</span>
+                </div>
+                <div class="hud-mini-track" aria-hidden="true">
+                  <div id="hud-rhythm-bar" class="hud-mini-fill is-teal" style="width: 100%;"></div>
+                </div>
+              </div>
+
+              <div class="hud-stat hud-stat--compact">
+                <span class="hud-stat-label">INCLINOMETER</span>
+                <span id="hud-angle" class="hud-stat-value hud-stat-value--teal">0.0&deg;</span>
+              </div>
             </div>
           </header>
 
@@ -214,15 +255,97 @@
                   Switchback rails and harmonic nodes are held in place.
                 </p>
                 <div class="pause-actions">
-                  <button type="button" class="btn btn-primary btn-small" data-action="resume-gameplay">
+                  <button type="button" id="btn-pause-resume" class="btn btn-primary btn-small" data-action="resume-gameplay">
                     <span class="btn-label">RESUME</span>
                     <span class="btn-accent" aria-hidden="true"></span>
                   </button>
-                  <button type="button" class="btn btn-small" data-action="restart-gameplay">
-                    <span class="btn-label">RESTART</span>
+                  <button type="button" id="btn-pause-restart" class="btn btn-small" data-action="request-restart">
+                    <span class="btn-label">RESTART LEVEL</span>
                     <span class="btn-accent" aria-hidden="true"></span>
                   </button>
-                  <button type="button" class="btn btn-small" data-action="navigate" data-screen="MENU">
+                  <button type="button" id="btn-pause-menu" class="btn btn-small" data-action="request-menu">
+                    <span class="btn-label">MAIN MENU</span>
+                    <span class="btn-accent" aria-hidden="true"></span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div id="confirm-restart-overlay" class="confirm-overlay" hidden>
+              <div class="glass-card glass-card--confirm" role="dialog" aria-modal="true" aria-labelledby="confirm-restart-heading">
+                <span class="card-kicker card-kicker--gold">RESET STAGE</span>
+                <h2 id="confirm-restart-heading" class="card-title">RESTART LEVEL?</h2>
+                <p class="card-copy">
+                  All node placements, moves, and hold progress on this level will reset to the starting state.
+                </p>
+                <div class="confirm-actions">
+                  <button type="button" id="btn-confirm-restart" class="btn btn-primary btn-small" data-action="confirm-restart">
+                    <span class="btn-label">CONFIRM RESTART</span>
+                    <span class="btn-accent" aria-hidden="true"></span>
+                  </button>
+                  <button type="button" id="btn-cancel-restart" class="btn btn-small" data-action="cancel-confirm">
+                    <span class="btn-label">CANCEL</span>
+                    <span class="btn-accent" aria-hidden="true"></span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div id="confirm-menu-overlay" class="confirm-overlay" hidden>
+              <div class="glass-card glass-card--confirm" role="dialog" aria-modal="true" aria-labelledby="confirm-menu-heading">
+                <span class="card-kicker card-kicker--gold">EXIT STAGE</span>
+                <h2 id="confirm-menu-heading" class="card-title">RETURN TO MENU?</h2>
+                <p class="card-copy">
+                  Saved level completions remain stored, while your active uncompleted stage will end.
+                </p>
+                <div class="confirm-actions">
+                  <button type="button" id="btn-confirm-menu" class="btn btn-primary btn-small" data-action="confirm-menu">
+                    <span class="btn-label">RETURN TO MENU</span>
+                    <span class="btn-accent" aria-hidden="true"></span>
+                  </button>
+                  <button type="button" id="btn-cancel-menu" class="btn btn-small" data-action="cancel-confirm">
+                    <span class="btn-label">CANCEL</span>
+                    <span class="btn-accent" aria-hidden="true"></span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div id="game-over-overlay" class="gameover-overlay" hidden>
+              <div class="glass-card glass-card--gameover" role="dialog" aria-modal="true" aria-labelledby="gameover-heading">
+                <span class="card-kicker card-kicker--danger">STRUCTURAL RESONANCE FAILURE</span>
+                <h2 id="gameover-heading" class="card-title">GAME OVER</h2>
+                <p id="gameover-reason" class="card-copy">
+                  Sustained rail overload destabilized the marimba switchback bridge.
+                </p>
+                <div class="complete-metrics">
+                  <div class="complete-metric">
+                    <span class="stat-label">BALANCE</span>
+                    <span id="gameover-balance" class="stat-value">0%</span>
+                  </div>
+                  <div class="complete-metric">
+                    <span class="stat-label">STABILITY</span>
+                    <span id="gameover-stability" class="stat-value">0%</span>
+                  </div>
+                  <div class="complete-metric">
+                    <span class="stat-label">MOVES</span>
+                    <span id="gameover-moves" class="stat-value">0</span>
+                  </div>
+                  <div class="complete-metric">
+                    <span class="stat-label">ACCURACY</span>
+                    <span id="gameover-accuracy" class="stat-value">0%</span>
+                  </div>
+                </div>
+                <div class="complete-actions">
+                  <button type="button" id="btn-gameover-retry" class="btn btn-primary btn-small" data-action="restart-gameplay">
+                    <span class="btn-label">RETRY LEVEL</span>
+                    <span class="btn-accent" aria-hidden="true"></span>
+                  </button>
+                  <button type="button" id="btn-gameover-levels" class="btn btn-small" data-action="navigate" data-screen="LEVEL_SELECT">
+                    <span class="btn-label">LEVEL SELECT</span>
+                    <span class="btn-accent" aria-hidden="true"></span>
+                  </button>
+                  <button type="button" id="btn-gameover-menu" class="btn btn-small" data-action="navigate" data-screen="MENU">
                     <span class="btn-label">MAIN MENU</span>
                     <span class="btn-accent" aria-hidden="true"></span>
                   </button>

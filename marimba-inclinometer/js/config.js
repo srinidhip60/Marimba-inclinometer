@@ -212,7 +212,7 @@
 
   const GAME_CONFIG = Object.freeze({
     title: "MARIMBA INCLINOMETER",
-    phase: 16,
+    phase: 17,
     totalLevels: 5,
     progressStorageKey: "marimba_inclinometer_progress_v1",
     stage: Object.freeze({
