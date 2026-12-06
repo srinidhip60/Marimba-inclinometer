@@ -2484,8 +2484,8 @@
     // Subtle acoustic stage framing brackets inside the playable viewport
     const left = 36;
     const right = LOGICAL_WIDTH - 36;
-    const top = 84;
-    const bottom = LOGICAL_HEIGHT - 74;
+    const top = 158;
+    const bottom = LOGICAL_HEIGHT - 60;
     const corner = 18;
 
     ctx.strokeStyle = "rgba(148, 179, 214, 0.22)";

@@ -130,7 +130,7 @@
     waveRibbonCount: 3,
     stageFloor: Object.freeze({
       centerX: LOGICAL_WIDTH * 0.5,
-      centerY: 642,
+      centerY: 646,
       radiusX: 520,
       radiusY: 94,
     }),
@@ -151,8 +151,8 @@
     gaugeSweepDeg: 54,
     railTiltScale: 0.45,
     pivotX: LOGICAL_WIDTH * 0.5,
-    pivotY: 632,
-    dialRadius: 50,
+    pivotY: 636,
+    dialRadius: 45,
     hitRadius: 112,
   });
 
@@ -182,8 +182,8 @@
   const GAMEPLAY_BOUNDS = Object.freeze({
     left: 48,
     right: LOGICAL_WIDTH - 48,
-    top: 96,
-    bottom: 595,
+    top: 162,
+    bottom: 565,
   });
 
   const NODE_MOVEMENT_STATES = Object.freeze({

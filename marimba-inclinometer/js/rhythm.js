@@ -645,8 +645,8 @@
     }
 
     const opts = options || {};
-    const panelY = 604;
-    const panelH = 46;
+    const panelY = 608;
+    const panelH = 44;
     const leftX = 88;
     const leftW = 396;
     const rightX = 796;
